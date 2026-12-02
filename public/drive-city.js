@@ -158,6 +158,8 @@
   }
 
   /* ---------- inside ---------- */
+  // the street-level shop fronts are merged city-wide; hide them while you're indoors
+  function showStreet(on) { for (const o of E.scene.children) if (o.userData && o.userData.streetLevel) o.visible = on; }
   // layouts use (u, v) with the door at v = +hd; the room group is turned so that matches the real door side
   function enter(b, floor) {
     if (IN.b && IN.b !== b) leaveRoom(); else clearRoom();
@@ -165,6 +167,7 @@
     const g = new T.Group(); g.position.set(b.x, 0, b.z); g.rotation.y = b.s > 0 ? 0 : Math.PI; E.scene.add(g);
     Object.assign(IN, { b, floor, g, hw, hd, objs: [], cols: [], en: [], targets: [], V2: K.adapter(g) });
     if (b.g && b.type !== 'viper') b.g.visible = false; // the outside of the tower would poke into the room
+    showStreet(false); // and so would the merged shop floors along the street
     const V2 = IN.V2, Y0 = K.Y0;
     const fl = new T.Mesh(new T.PlaneGeometry(hw * 2, hd * 2), E.M(t.floor, { roughness: 0.55 })); fl.rotation.x = -Math.PI / 2; fl.position.y = Y0 + 0.01; fl.receiveShadow = true; g.add(fl);
     const ce = new T.Mesh(new T.PlaneGeometry(hw * 2, hd * 2), E.M('#f4f1ea', { side: T.DoubleSide, emissive: '#ffffff', emissiveIntensity: b.type === 'den' || b.type === 'viper' ? 0.05 : 0.25 })); ce.rotation.x = Math.PI / 2; ce.position.y = Y0 + H_IN; g.add(ce);
@@ -173,6 +176,11 @@
     V2.box(hw * 2, 0.25, 0.25, E.M(t.trim), 0, Y0 + 0.12, -hd + 0.12, g, false);
     // light panels and windows
     for (let u = -hw + 3; u < hw - 2; u += 5) for (let v = -hd + 3; v < hd - 2; v += 5) V2.box(2, 0.05, 0.8, E.M('#ffffff', { emissive: '#fff6dd', emissiveIntensity: b.type === 'den' || b.type === 'viper' ? 0.4 : 1.2 }), u, Y0 + H_IN - 0.04, v, g, false);
+    // real light from the ceiling panels (they only glowed before, so rooms looked dark)
+    const dim = b.type === 'den' || b.type === 'viper' || b.type === 'club';
+    for (const [lu, lv] of [[-hw / 2, -hd / 2], [hw / 2, -hd / 2], [-hw / 2, hd / 2], [hw / 2, hd / 2]]) {
+      const l = new T.PointLight(dim ? '#ffb27a' : '#fff4e2', dim ? 9 : 16, Math.max(hw, hd) * 2.2, 2); l.position.set(lu, Y0 + H_IN - 0.5, lv); g.add(l);
+    }
     const win = E.M('#9fd3f2', { emissive: '#7fb8e0', emissiveIntensity: 0.7 });
     for (let v = -hd + 3; v < hd - 2; v += 4.5) { V2.box(0.06, 1.4, 2.4, win, -hw + 0.11, Y0 + 2.2, v, g, false); V2.box(0.06, 1.4, 2.4, win, hw - 0.11, Y0 + 2.2, v, g, false); }
     // the way out
@@ -196,7 +204,7 @@
   }
   function leaveRoom() {
     if (!IN.b) return;
-    const F = E.getF(), was = IN.b; clearRoom(); IN.b = null; if (was.g && was.type !== 'viper') was.g.visible = true; IN.mission = null; IN.squad = null; IN.unit = false;
+    const F = E.getF(), was = IN.b; clearRoom(); IN.b = null; if (was.g && was.type !== 'viper') was.g.visible = true; showStreet(true); IN.mission = null; IN.squad = null; IN.unit = false;
     F.x = was.x; F.z = was.z + was.s * (was.d / 2 + 1.6); F.h = was.s > 0 ? 0 : Math.PI; F.vx = F.vz = 0; F.y = K.Y0;
     if (was.type === 'viper' && !destroyed(was.id) && !VT[was.id].planted) VT[was.id].cleared = new Set(); // the Vipers fill the floors back up
     L.sfx && L.sfx('door');

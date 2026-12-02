@@ -702,15 +702,18 @@
     }
     for (const p of pal) if (p.geos.length) { const m = new T.Mesh(merge(p.geos), p.mat); m.castShadow = m.receiveShadow = true; scene.add(m); }
     { const add = (geos, mat, cast) => { if (!geos.length) return; const m = new T.Mesh(merge(geos), mat); m.castShadow = !!cast; m.receiveShadow = true; scene.add(m); return m; };
+      // the shop floors of every tower are merged into a few big meshes; these are hidden while you are
+      // inside a building (drive-city.js), or their frames and ceiling band would sit inside your room
+      const street = (m) => { if (m) m.userData.streetLevel = true; return m; };
       add(trimGeos, M('#d8d4cc', { roughness: 0.8 }), true); add(balcGeos, M('#c7cbd2', { roughness: 0.6, metalness: 0.3 }), true);
       add(tankGeos, M('#7a5c3a', { roughness: 0.9 }), true);
       const hm = add(heliGeos, new T.MeshStandardMaterial({ map: canvasTex(128, 128, (g) => { g.fillStyle = '#3d4046'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#ffd23f'; g.lineWidth = 6; g.beginPath(); g.arc(64, 64, 56, 0, 7); g.stroke(); g.fillStyle = '#ffffff'; g.font = '700 70px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('H', 64, 68); }), roughness: 0.8 }), false);
       const shopTex = canvasTex(256, 64, (g, w2, h2) => { g.fillStyle = '#1b2531'; g.fillRect(0, 0, w2, h2); for (let x = 0; x < w2; x += 32) { const gr = g.createLinearGradient(x, 0, x, h2); gr.addColorStop(0, '#f6d9a0'); gr.addColorStop(1, '#8a6a40'); g.fillStyle = Math.random() < 0.7 ? gr : '#2a3a4c'; g.fillRect(x + 2, 4, 28, h2 - 8); g.fillStyle = 'rgba(0,0,0,.35)'; for (let k = 0; k < 3; k++) g.fillRect(x + 4 + Math.random() * 20, 20 + Math.random() * 30, 6, 10); } g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.moveTo(0, h2); g.lineTo(w2 * 0.3, 0); g.lineTo(w2 * 0.4, 0); g.lineTo(w2 * 0.1, h2); g.fill(); }, [3, 1]);
-      add(shopGlass, new T.MeshStandardMaterial({ name: 'shopGlass', map: shopTex, emissive: '#ffffff', emissiveMap: shopTex, emissiveIntensity: 0.35, roughness: 0.08, metalness: 0.4 }), false);
-      add(shopFrame, M('#2b3036', { roughness: 0.5, metalness: 0.4 }), true);
-      for (const c in awnings) add(awnings[c], M(c, { roughness: 0.8 }), true);
+      street(add(shopGlass, new T.MeshStandardMaterial({ name: 'shopGlass', map: shopTex, emissive: '#ffffff', emissiveMap: shopTex, emissiveIntensity: 0.35, roughness: 0.08, metalness: 0.4 }), false));
+      street(add(shopFrame, M('#2b3036', { roughness: 0.5, metalness: 0.4 }), true));
+      for (const c in awnings) street(add(awnings[c], M(c, { roughness: 0.8 }), true));
       const aoTex = canvasTex(4, 64, (g) => { const gr = g.createLinearGradient(0, 64, 0, 0); gr.addColorStop(0, 'rgba(0,0,0,0.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 64); });
-      if (aoGeos.length) { const ao = new T.Mesh(merge(aoGeos), new T.MeshBasicMaterial({ map: aoTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); ao.renderOrder = 1; scene.add(ao); }
+      if (aoGeos.length) { const ao = new T.Mesh(merge(aoGeos), new T.MeshBasicMaterial({ map: aoTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); ao.renderOrder = 1; ao.userData.streetLevel = true; scene.add(ao); }
       WORLD.shopGlassLit = true; }
     const addMerged = (geos, mat, cast) => { const m = new T.Mesh(merge(geos), mat); m.castShadow = !!cast; m.receiveShadow = true; scene.add(m); return m; };
     addMerged(roofGeos, M('#6c717a'), true);
