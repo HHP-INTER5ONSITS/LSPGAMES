@@ -19,12 +19,14 @@
     { id: 'jungle', name: 'Jungle Ruins', icon: '🌴', x: -1000, z: 3400, theme: 'jungle', sand: '#d9c27a', grass: '#3f8a3a', desc: 'Thick jungle and an ancient temple.' },
     { id: 'rocket', name: 'Rocket Base', icon: '🚀', x: -150, z: 3950, theme: 'rocket', sand: '#d8d2c4', grass: '#9aa37a', desc: 'LSP Space launch site. Launch a real rocket!' },
   ];
+  // the main island is 5 km across now, so the holiday islands sit further out at sea
+  for (const i of ISLANDS) i.z += 3000;
   const CITY_AP = { id: 'city', name: 'LSP City', icon: '🏙️', x: 0, z: 430 };
   const RUNWAY = { x0: -200, x1: 200, z: 430, w: 30 };
   const GATES = 100, gateX = (n) => -197 + (n - 1) * 3.35, GATE_Z = 343;
   const CLASSES = [['economy', 'Economy', 1], ['business', 'Business', 3], ['first', 'First class', 7]];
   const A = { mode: null, fl: null, jet: null, queue: [], line: null, lounge: 0, board: null, loc: null };
-  let OB = null; // the original bounds of the city
+  let OB = null, R_SEA = null; // the original bounds of the city
 
   const placeOf = (id) => (id === 'city' ? CITY_AP : ISLANDS.find((i) => i.id === id));
   const isRw = (id) => (id === 'city' ? { x0: RUNWAY.x0, x1: RUNWAY.x1, z: RUNWAY.z } : (() => { const i = placeOf(id); return { x0: i.x - 100, x1: i.x + 100, z: i.z + 75 }; })());
@@ -69,7 +71,7 @@
     A.plane = makePlane('#2f6bff'); A.plane.visible = false; E.scene.add(A.plane);
     ISLANDS.forEach(buildIsland);
     // the sea around the islands
-    const sea = new T.Mesh(new T.PlaneGeometry(9000, 9000), E.M('#2a8cc4', { roughness: 0.25, metalness: 0.1, emissive: '#0b3d5e', emissiveIntensity: 0.25 })); sea.rotation.x = -Math.PI / 2; sea.position.set(-500, -0.6, 2200); E.scene.add(sea);
+    const sea = new T.Mesh(new T.PlaneGeometry(26000, 26000), E.M('#2a8cc4', { roughness: 0.25, metalness: 0.1, emissive: '#0b3d5e', emissiveIntensity: 0.25 })); sea.rotation.x = -Math.PI / 2; sea.position.set(0, -0.6, 2500); R_SEA = sea; E.scene.add(sea);
     // HUD
     document.querySelector('#s-drive').insertAdjacentHTML('beforeend', `<div id="air-hud" hidden><div id="air-read"></div><div id="air-help"></div><div id="air-btns"><button data-ab="up">⬆️ Climb</button><button data-ab="down">⬇️ Down</button><button data-ab="view" hidden>🪟 View</button><button data-ab="skip" hidden>⏩ Skip</button></div></div><div id="air-fade" hidden></div>`);
     const st = document.createElement('style');
@@ -496,7 +498,7 @@
     const B = E.BOUND, map = document.querySelector('#d-map');
     if (where === 'city') { Object.assign(B, OB); if (map) map.style.visibility = ''; }
     else if (where) { const i = placeOf(where); Object.assign(B, { x0: i.x - 126, x1: i.x + 126, z0: i.z - 126, z1: i.z + 126 }); if (map) map.style.visibility = 'hidden'; }
-    else Object.assign(B, { x0: -6000, x1: 6000, z0: -3000, z1: 6000 });
+    else Object.assign(B, { x0: -7000, x1: 7000, z0: -7000, z1: 10500 });
   }
   function fade(mid, ms) { const el = document.querySelector('#air-fade'); el.hidden = false; requestAnimationFrame(() => el.classList.add('on')); setTimeout(() => { mid(); el.classList.remove('on'); setTimeout(() => (el.hidden = true), 520); }, ms); }
 
@@ -607,7 +609,7 @@
     for (const i of ISLANDS) if (Math.abs(x - i.x) < 104 && Math.abs(z - (i.z + 75)) < 14) return true;
     return false;
   }
-  const overLand = (x, z) => (Math.abs(x) < 800 && Math.abs(z) < 800) || ISLANDS.some((i) => Math.hypot(x - i.x, z - i.z) < 128);
+  const overLand = (x, z) => (Math.abs(x) < 2470 && Math.abs(z) < 2470) || ISLANDS.some((i) => Math.hypot(x - i.x, z - i.z) < 128);
   function tickJet(dt) {
     const J = A.J, Kk = E.K, TIN = E.TIN;
     const up = Kk.KeyW || Kk.ArrowUp || TIN.gas, dn = Kk.KeyS || Kk.ArrowDown || TIN.brake, st = (Kk.KeyD || Kk.ArrowRight || TIN.right ? 1 : 0) - (Kk.KeyA || Kk.ArrowLeft || TIN.left ? 1 : 0);

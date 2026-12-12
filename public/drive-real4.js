@@ -43,7 +43,7 @@
       apply(mats.crossing, asphalt, C.ROAD + 0.2, C.ROAD + 0.2, 3.2, '#c9c9c9', 0.9);
       apply(mats.walk, pavement, S, S, 2.6, '#f2f2f2', 0.8);
       apply(mats.park, grass, S - 4, S - 4, 3, '#ffffff', 1);
-      apply(mats.grass, grass, 1600, 1600, 3.5, '#e8f0e0', 1);
+      apply(mats.grass, grass, C.LAND * 2, C.LAND * 2, 3.5, '#e8f0e0', 1);
       // the rain code tunes how shiny the road is; keep it pointed at the road
       // lane lines and zebra crossings on a see-through layer just above the asphalt
       const lines = C.canvasTex(512, 128, (g, w, h) => {

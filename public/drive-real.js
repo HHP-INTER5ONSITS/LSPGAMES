@@ -16,7 +16,7 @@
   function init(ctx) {
     C = ctx; T = ctx.T;
     sky(); envMaps(); textures(); lights(); people(); parked(); props(); rain(); marks(); manholes();
-    C.scene.fog.near = 160; C.scene.fog.far = 700;
+    C.scene.fog.near = 260; C.scene.fog.far = 1500;
   }
 
   /* ---------- sky dome with sun, clouds and stars ---------- */
@@ -111,7 +111,7 @@
   const LIGHT_T = 14, AMBER = 3;
   const phase = () => { const t = (C.G.t || 0) % (LIGHT_T * 2); return { xGreen: t < LIGHT_T - AMBER, xAmber: t >= LIGHT_T - AMBER && t < LIGHT_T, zGreen: t >= LIGHT_T && t < LIGHT_T * 2 - AMBER, zAmber: t >= LIGHT_T * 2 - AMBER }; };
   // true when a car driving in direction d (0:+x 1:+z 2:-x 3:-z) must stop before node (i, j)
-  function red(i, j, d) { if (R.off.has(i + ',' + j)) return false; const p = phase(); return d % 2 === 0 ? !p.xGreen : !p.zGreen; }
+  function red(i, j, d) { if (i <= 0 || j <= 0 || i >= C.NB || j >= C.NB || R.off.has(i + ',' + j)) return false; const p = phase(); return d % 2 === 0 ? !p.xGreen : !p.zGreen; }
   function lights() {
     R.off = new Set(); const { RX, NB, HALF } = C;
     for (let i = 0; i <= NB; i++) for (let j = 0; j <= NB; j++) if (i === 0 || j === 0 || i === NB || j === NB) R.off.add(i + ',' + j);
@@ -314,7 +314,7 @@
     U.low.value.copy(lerp3('#0b1022', '#c98a63', '#e9f2f8', day)).lerp(new T.Color('#7f8892').multiplyScalar(dim), wet * 0.8);
     U.sunCol.value.set(day < 0.5 ? '#ffb27a' : '#fff2d6'); U.night.value = Math.max(0, 1 - day * 3) * (1 - wet);
     if (R.flash > 0) { U.top.value.lerp(new T.Color('#ffffff'), R.flash * 3); U.hor.value.lerp(new T.Color('#ffffff'), R.flash * 3); }
-    C.scene.fog.color.copy(U.hor.value); C.scene.fog.near = 160 - wet * 90; C.scene.fog.far = 700 - wet * 330;
+    C.scene.fog.color.copy(U.hor.value); C.scene.fog.near = 260 - wet * 160; C.scene.fog.far = 1500 - wet * 900;
     C.sun.intensity = (0.3 + 1.9 * day) * (1 - wet * 0.65); C.sun.color.set(day < 0.45 ? '#ffc79a' : '#fff3df');
     R.cloudM.opacity = 0.75 + wet * 0.25; R.cloudM.color.setScalar(0.35 + day * 0.65 - wet * 0.35);
     const inside = window.LSPDriveCity && LSPDriveCity._IN && LSPDriveCity._IN.b;

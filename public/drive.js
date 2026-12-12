@@ -55,7 +55,12 @@
   const RX = (i) => R0 + i * CELL;
   const PARK_X0 = 223;
   // the city ends at z = 236; south of it, through a gap in the fence, is the airport
-  const CITY_Z1 = 236, BOUND = { x0: -236, x1: 332, z0: -236, z1: 470 };
+  const CITY_Z1 = 236, CORE = { x0: -236, x1: 332, z0: -236, z1: 470 };
+  // the whole island is 5 km across; downtown, the off-road park and the airport sit in the middle
+  // and the rest (drive-world.js) is streamed in around you as you travel
+  const LAND = 2440, BOUND = { x0: -LAND - 30, x1: LAND + 30, z0: -LAND - 30, z1: LAND + 30 };
+  const GI0 = -30, GI1 = 36; // road grid lines, RX(GI0) = -2376 … RX(GI1) = 2376
+  const inPark = (x, z) => x > PARK_X0 && x < CORE.x1 && z > CORE.z0 && z < CITY_Z1;
   const TAU = Math.PI * 2;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -80,8 +85,10 @@
     { x: 281, z: 42, dx: 0.484, dz: 0.875, len: 10, w: 9, h: 2.4 },
   ];
   function ground(x, z) {
-    if (x < PARK_X0 + 3) return 0;
-    const e = smooth(PARK_X0 + 3, PARK_X0 + 20, x);
+    const coast = Math.max(Math.abs(x), Math.abs(z));
+    if (coast > LAND) return -(coast - LAND) / 55;
+    if (x < PARK_X0 + 3 || x > CORE.x1 + 2 || z < CORE.z0 - 2 || z > CITY_Z1 + 2) return 0;
+    const e = smooth(PARK_X0 + 3, PARK_X0 + 20, x) * smooth(CORE.x1 + 2, CORE.x1 - 14, x) * smooth(CORE.z0 - 2, CORE.z0 + 14, z) * smooth(CITY_Z1 + 2, CITY_Z1 - 14, z);
     let h = e * (1.6 * Math.sin(x * 0.085) * Math.sin(z * 0.06) + 1.1 * Math.sin(z * 0.13 + x * 0.04) + 1.4 + 0.5 * Math.sin(x * 0.31 + z * 0.23));
     for (const r of RAMPS) {
       const px = x - r.x, pz = z - r.z, a = px * r.dx + pz * r.dz, b = -px * r.dz + pz * r.dx;
@@ -580,8 +587,8 @@
     scene = new T.Scene();
     scene.background = canvasTex(4, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#4f93d8'); gr.addColorStop(0.55, '#a9d4f5'); gr.addColorStop(1, '#dcebf5'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
     scene.background.wrapS = scene.background.wrapT = T.ClampToEdgeWrapping;
-    scene.fog = new T.Fog('#c9e1f2', 140, 620);
-    camera = new T.PerspectiveCamera(62, 1, 0.1, 1000);
+    scene.fog = new T.Fog('#c9e1f2', 260, 1500);
+    camera = new T.PerspectiveCamera(62, 1, 0.1, 6000);
     scene.add(new T.HemisphereLight('#e6f2ff', '#6d7a5a', 1.0));
     sun = new T.DirectionalLight('#fff3df', 2.2); sun.position.set(80, 120, 50);
     if (renderer.shadowMap.enabled) {
@@ -591,7 +598,7 @@
     scene.add(sun); scene.add(sun.target);
 
     // grass
-    const grass = new T.Mesh(new T.PlaneGeometry(1600, 1600), M('#6ea85a')); grass.rotation.x = -Math.PI / 2; grass.position.y = -0.03; grass.receiveShadow = true; grass.userData.surface = 'grass'; scene.add(grass);
+    const grass = new T.Mesh(new T.PlaneGeometry(LAND * 2, LAND * 2), M('#6ea85a')); grass.rotation.x = -Math.PI / 2; grass.position.y = -0.03; grass.receiveShadow = true; grass.userData.surface = 'grass'; scene.add(grass);
 
     // roads
     const roadTex = canvasTex(256, 64, (g, w, h) => {
@@ -757,8 +764,8 @@
 
     // off-road park
     {
-      const W = BOUND.x1 + 4 - PARK_X0, H = CITY_Z1 - BOUND.z0 + 8, cx = PARK_X0 + W / 2;
-      const g = new T.PlaneGeometry(W, H, Math.round(W / 1.5), Math.round(H / 1.5)); g.rotateX(-Math.PI / 2); g.translate(cx, 0, (BOUND.z0 + CITY_Z1) / 2);
+      const W = CORE.x1 + 4 - PARK_X0, H = CITY_Z1 - CORE.z0 + 8, cx = PARK_X0 + W / 2;
+      const g = new T.PlaneGeometry(W, H, Math.round(W / 1.5), Math.round(H / 1.5)); g.rotateX(-Math.PI / 2); g.translate(cx, 0, (CORE.z0 + CITY_Z1) / 2);
       const p = g.attributes.position, col = new Float32Array(p.count * 3), c = new T.Color(), dirt = new T.Color('#a8794a'), dark = new T.Color('#7d5634'), green = new T.Color('#6ea85a'), wood = new T.Color('#c89b5e');
       for (let i = 0; i < p.count; i++) {
         const x = p.getX(i), z = p.getZ(i), h = ground(x, z); p.setY(i, h);
@@ -770,29 +777,24 @@
       g.setAttribute('color', new T.BufferAttribute(col, 3)); g.computeVertexNormals();
       const m = new T.Mesh(g, new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 })); m.receiveShadow = true; scene.add(m);
       const sign = textSprite('⛰️ OFF-ROAD PARK', '#8a5a1f', '#fff', 12, 2.4); sign.position.set(PARK_X0 + 6, 9, RX(2)); scene.add(sign);
-      for (let i = 0; i < 60; i++) { const x = PARK_X0 + 14 + Math.random() * (W - 20), z = BOUND.z0 + 10 + Math.random() * (H - 30); if (RACES[1].cps.some(([a, b]) => Math.hypot(a - x, b - z) < 20) || Math.abs(x - 238) < 10) continue; trees.push([x, z, 0.8 + Math.random() * 0.6]); addCol(x - 0.4, z - 0.4, x + 0.4, z + 0.4); }
+      for (let i = 0; i < 60; i++) { const x = PARK_X0 + 14 + Math.random() * (W - 20), z = CORE.z0 + 10 + Math.random() * (H - 30); if (RACES[1].cps.some(([a, b]) => Math.hypot(a - x, b - z) < 20) || Math.abs(x - 238) < 10) continue; trees.push([x, z, 0.8 + Math.random() * 0.6]); addCol(x - 0.4, z - 0.4, x + 0.4, z + 0.4); }
       // rally flags
       for (const [x, z] of RACES[1].cps) for (const s of [-1, 1]) { const f = box(0.15, 3, 0.15, M('#ffffff'), x + s * 8, ground(x + s * 8, z) + 1.5, z, scene); const fl = box(0.05, 0.8, 1.2, M(s > 0 ? '#ff4d5e' : '#2f6bff'), 0, 1.1, 0.6, f, false); fl.castShadow = false; }
     }
     addTrees(trees);
-    // boundary barriers
+    // fences: the city opens onto the rest of the island, but the airport stays fenced off
     const bar2 = M('#c7cbd2');
-    box(BOUND.x1 - BOUND.x0 + 4, 1.2, 1, bar2, (BOUND.x0 + BOUND.x1) / 2, 0.6, BOUND.z0 - 0.5, scene);
     // south fence with a gap for the airport road at x = 0
-    box(-HALF - BOUND.x0, 1.2, 1, bar2, (BOUND.x0 - HALF) / 2, 0.6, CITY_Z1 + 0.5, scene); addCol(BOUND.x0 - 2, CITY_Z1, -HALF, CITY_Z1 + 1);
-    box(BOUND.x1 - HALF + 4, 1.2, 1, bar2, (BOUND.x1 + HALF) / 2, 0.6, CITY_Z1 + 0.5, scene); addCol(HALF, CITY_Z1, BOUND.x1 + 2, CITY_Z1 + 1);
-    addCol(PARK_X0 - 8, CITY_Z1, BOUND.x1 + 2, BOUND.z1 + 2); // the park doesn't reach the airport
-    box(1, 1.2, BOUND.z1 - BOUND.z0, bar2, BOUND.x0 - 0.5, 0.6, (BOUND.z0 + BOUND.z1) / 2, scene);
-    box(1, 9, CITY_Z1 - BOUND.z0, M('#9a8a73'), BOUND.x1 + 0.5, 2, (BOUND.z0 + CITY_Z1) / 2, scene);
-    box(PARK_X0 - 8 - BOUND.x0, 1.2, 1, bar2, (BOUND.x0 + PARK_X0 - 8) / 2, 0.6, BOUND.z1 + 0.5, scene); box(1, 1.2, BOUND.z1 - CITY_Z1, bar2, PARK_X0 - 8.5, 0.6, (CITY_Z1 + BOUND.z1) / 2, scene);
-    // distant hills
-    for (let i = 0; i < 36; i++) {
-      const a = (i / 36) * TAU + Math.random() * 0.1, r = 560 + Math.random() * 80, h = 50 + Math.random() * 110;
-      const c = new T.Mesh(new T.ConeGeometry(70 + Math.random() * 70, h, 7), M('#6d8f7a', { flatShading: true })); c.position.set(Math.cos(a) * r, h / 2 - 4, Math.sin(a) * r); scene.add(c);
-    }
+    box(-HALF - CORE.x0, 1.2, 1, bar2, (CORE.x0 - HALF) / 2, 0.6, CITY_Z1 + 0.5, scene); addCol(CORE.x0 - 2, CITY_Z1, -HALF, CITY_Z1 + 1);
+    box(CORE.x1 - HALF + 4, 1.2, 1, bar2, (CORE.x1 + HALF) / 2, 0.6, CITY_Z1 + 0.5, scene); addCol(HALF, CITY_Z1, CORE.x1 + 2, CITY_Z1 + 1);
+    addCol(PARK_X0 - 8, CITY_Z1, CORE.x1 + 2, CORE.z1 + 2); // the park doesn't reach the airport
+    box(1, 1.2, CORE.z1 - CITY_Z1, bar2, CORE.x0 - 0.5, 0.6, (CITY_Z1 + CORE.z1) / 2, scene); addCol(CORE.x0 - 1.5, CITY_Z1, CORE.x0, CORE.z1 + 1.5);
+    box(PARK_X0 - 8 - CORE.x0, 1.2, 1, bar2, (CORE.x0 + PARK_X0 - 8) / 2, 0.6, CORE.z1 + 0.5, scene); addCol(CORE.x0 - 1.5, CORE.z1, PARK_X0 - 8, CORE.z1 + 1.5);
+    box(1, 1.2, CORE.z1 - CITY_Z1, bar2, PARK_X0 - 8.5, 0.6, (CITY_Z1 + CORE.z1) / 2, scene);
+    if (window.LSPDriveWorld) try { LSPDriveWorld.build({ T, scene, renderer, camera, sun, M, box, canvasTex, textSprite, addCol, RX, CELL, ROAD, HALF, LANE, LAND, CORE, CITY_Z1, PARK_X0, GI0, GI1, okNode, ground, WORLD, G, getP: () => P, getF: () => F, person }); } catch (e) { console.error('world', e); }
     initFx();
-    if (window.LSPDriveReal) try { LSPDriveReal.init({ WORLD, T, scene, renderer, camera, sun, M, box, merge, canvasTex, roadMat, pal, RX, NB, HALF, CELL, ROAD, LANE, PARKS, TBODY, TCOLORS, carBody, person, G, getF: () => F, getP: () => P, K, TIN, sfx, puff, addCol }); } catch (e) { console.error('realism', e); }
-    if (window.LSPDriveRP) try { window.LSPDriveRP.build({ renderer, SPAWN, T, scene, camera, sun, M, box, canvasTex, textSprite, person, puff, addCol, lotC, RP_LOTS, G, getP: () => P, getF: () => F, K, TIN, pop, sfx, BOUND, CITY_Z1, solidAt, merge, CITY_BLDGS, ground, RX, HALF, TURF, wreckFx: (x, z) => { for (let i = 0; i < 18; i++) puff(x + rand(-4, 4), rand(0.5, 6), z + rand(-4, 4), i % 2 ? '#3a3a3a' : '#ff8a3d', 3, 1.6, rand(-2, 2), rand(1, 4), rand(-2, 2), 2.5, 0.7); }, getHeat: () => G.heat }); } catch (e) { console.error('roleplay world', e); }
+    if (window.LSPDriveReal) try { LSPDriveReal.init({ WORLD, T, scene, renderer, camera, sun, M, box, merge, canvasTex, roadMat, pal, RX, NB, GI0, GI1, okNode, nearestNode, LAND, HALF, CELL, ROAD, LANE, PARKS, TBODY, TCOLORS, carBody, person, G, getF: () => F, getP: () => P, K, TIN, sfx, puff, addCol }); } catch (e) { console.error('realism', e); }
+    if (window.LSPDriveRP) try { window.LSPDriveRP.build({ WORLD, renderer, SPAWN, T, scene, camera, sun, M, box, canvasTex, textSprite, person, puff, addCol, lotC, RP_LOTS, G, getP: () => P, getF: () => F, K, TIN, pop, sfx, BOUND, CITY_Z1, solidAt, merge, CITY_BLDGS, ground, RX, HALF, TURF, wreckFx: (x, z) => { for (let i = 0; i < 18; i++) puff(x + rand(-4, 4), rand(0.5, 6), z + rand(-4, 4), i % 2 ? '#3a3a3a' : '#ff8a3d', 3, 1.6, rand(-2, 2), rand(1, 4), rand(-2, 2), 2.5, 0.7); }, getHeat: () => G.heat }); } catch (e) { console.error('roleplay world', e); }
     buildMiniBase();
     addEventListener('resize', resize);
   }
@@ -837,7 +839,7 @@
   function stepVeh(v, inp, dt) {
     const s = v.s, sh = Math.sin(v.h), ch = Math.cos(v.h);
     let vF = v.vx * sh + v.vz * ch, vS = -v.vx * ch + v.vz * sh;
-    const dirt = v.x > PARK_X0 + 2;
+    const dirt = inPark(v.x - 2, v.z);
     const tm = dirt ? (s.off ? 0.97 : 0.58) : s.off ? 0.94 : 1, gm = dirt ? (s.off ? 0.95 : 0.55) : 1;
     v.nOn = !!(inp.nitro && v.nitro > 0.02 && inp.thr > 0 && !v.air);
     if (v.nOn) v.nitro = Math.max(0, v.nitro - (dt * 0.3) / s.ncap); else v.nitro = Math.min(1, v.nitro + dt * 0.05 * s.nref);
@@ -901,7 +903,9 @@
 
   /* ---- traffic ---- */
   const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
-  const okNode = (i, j) => i >= 0 && i <= NB && j >= 0 && j <= NB;
+  // a node is a crossing on the road grid; inside the middle of the island only downtown's own
+  // crossings exist (the park and the airport have none)
+  const okNode = (i, j) => i >= GI0 && i <= GI1 && j >= GI0 && j <= GI1 && !(i >= 0 && i <= 7 && j >= 0 && j <= 9 && (i > NB || j > NB));
   function laneP(i, j, d, entry) { const [dx, dz] = DIRS[d], k = entry ? -HALF - 1 : HALF + 1; return [RX(i) + dx * k + dz * LANE, RX(j) + dz * k - dx * LANE]; }
   function makeTraffic() {
     const kind = pick(['hatch', 'hatch', 'sedan', 'sedan', 'suv', 'van', 'truck', 'taxi']);
@@ -914,11 +918,12 @@
   }
   function placeTraffic(t, far) {
     for (let tries = 0; tries < 30; tries++) {
-      const i = Math.floor(Math.random() * 7), j = Math.floor(Math.random() * 7), d = Math.floor(Math.random() * 4), ni = i + DIRS[d][0], nj = j + DIRS[d][1];
+      const me = G.mode === 'drive' || !F ? P : F, [ci, cj] = me ? nearestNode(me.x, me.z) : [3, 3], i = ci + Math.round(rand(-4, 4)), j = cj + Math.round(rand(-4, 4)), d = Math.floor(Math.random() * 4), ni = i + DIRS[d][0], nj = j + DIRS[d][1];
+      if (!okNode(i, j)) continue;
       if (!okNode(ni, nj)) continue;
       const [ax, az] = laneP(i, j, d, false), [bx, bz] = laneP(ni, nj, d, true), f = Math.random();
       const x = ax + (bx - ax) * f, z = az + (bz - az) * f;
-      if (far && P && Math.hypot(x - P.x, z - P.z) < 120) continue;
+      if (far && me && Math.hypot(x - me.x, z - me.z) < 120) continue;
       if (G.traffic.some((o) => o !== t && Math.hypot(o.x - x, o.z - z) < 14)) continue;
       t.x = x; t.z = z; t.h = Math.atan2(DIRS[d][0], DIRS[d][1]); t.d = d; t.ni = ni; t.nj = nj; t.path = [{ p: [bx, bz], turn: false }]; t.sp = t.max * 0.6; return;
     }
@@ -970,7 +975,7 @@
     if (Math.abs(sp) < 1.2 && inp.thr > 0) { a.stuck = (a.stuck || 0) + 1 / 60; if (a.stuck > 1.4) { a.stuck = 0; a.rev = 1.3; a.revSteer = d > 0 ? 1 : -1; } } else a.stuck = 0;
     return inp;
   }
-  const nearestNode = (x, z) => [clamp(Math.round((x - R0) / CELL), 0, NB), clamp(Math.round((z - R0) / CELL), 0, NB)];
+  const nearestNode = (x, z) => [clamp(Math.round((x - R0) / CELL), GI0, GI1), clamp(Math.round((z - R0) / CELL), GI0, GI1)];
   function rivalAI(v, dt) {
     const a = v.ai, px = G.mode === 'drive' ? P.x : F.x, pz = G.mode === 'drive' ? P.z : F.z, dist = Math.hypot(px - v.x, pz - v.z);
     if (a.knowT > 0) { a.knowT -= dt; a.last = [px, pz]; }
@@ -986,7 +991,7 @@
     v.ai.topMul = 1;
     // no sight: follow the road grid towards where they last saw you
     const goal = a.last || [px, pz];
-    if (v.x > PARK_X0) return steerTo(v, goal[0], goal[1], 18);
+    if (inPark(v.x, v.z)) return steerTo(v, goal[0], goal[1], 18);
     if (!a.node || Math.hypot(RX(a.node[0]) - v.x, RX(a.node[1]) - v.z) < 9) {
       const [ci, cj] = a.node || nearestNode(v.x, v.z); let best = null, bd = 1e9;
       if (Math.hypot(goal[0] - v.x, goal[1] - v.z) < 12) a.last = [rand(-200, 200), rand(-200, 200)]; // reached it: search somewhere else
@@ -1090,7 +1095,8 @@
   function spawnRival() {
     const px = G.mode === 'drive' ? P.x : F.x, pz = G.mode === 'drive' ? P.z : F.z;
     let best = null;
-    for (let k = 0; k < 40; k++) { const i = Math.floor(Math.random() * 7), j = Math.floor(Math.random() * 7), d = Math.hypot(RX(i) - px, RX(j) - pz); if (d > 90 && d < 190 && !los(RX(i), RX(j), px, pz)) { best = [i, j]; break; } if (!best && d > 80) best = [i, j]; }
+    const [pi0, pj0] = nearestNode(px, pz);
+    for (let k = 0; k < 40; k++) { const i = pi0 + Math.round(rand(-3, 3)), j = pj0 + Math.round(rand(-3, 3)); if (!okNode(i, j)) continue; const d = Math.hypot(RX(i) - px, RX(j) - pz); if (d > 90 && d < 190 && !los(RX(i), RX(j), px, pz)) { best = [i, j]; break; } if (!best && d > 80) best = [i, j]; }
     if (!best) return;
     const parts = carModel(VEH[2].body, '#141418', { stripe: '#e3263a', shirt: '#e3263a', helmet: '#141418' });
     const st = { top: 34 + G.heat * 4, acc: 10, grip: 12, turn: 1.05, armor: 0, hp: 70, ncap: 1, nref: 1, off: false, bike: false, mass: 1.1 };
@@ -1439,9 +1445,9 @@
       if (P.slip > 5 && sp > 8 && !P.air) {
         if (G.t - G.skidT > 0.32) { G.skidT = G.t; sfx('skid', { volume: 0.45 }); }
         if (window.LSPDriveReal && LSPDriveReal.skid) LSPDriveReal.skid(P, sp);
-        if (P.x <= PARK_X0) puff(P.x, 0.4, P.z, '#e8e8e8', 1.1, 0.9, rand(-1, 1), 0.6, rand(-1, 1), 2.2, 0.45);
+        if (!inPark(P.x, P.z)) puff(P.x, 0.4, P.z, '#e8e8e8', 1.1, 0.9, rand(-1, 1), 0.6, rand(-1, 1), 2.2, 0.45);
       }
-      if (P.x > PARK_X0 && sp > 8 && Math.random() < dt * 20) puff(P.x - P.vx * 0.05, P.y + 0.4, P.z - P.vz * 0.05, '#c9a57a', 1.2, 1.1, rand(-1, 1), 0.8, rand(-1, 1), 2.4, 0.55);
+      if (inPark(P.x, P.z) && sp > 8 && Math.random() < dt * 20) puff(P.x - P.vx * 0.05, P.y + 0.4, P.z - P.vz * 0.05, '#c9a57a', 1.2, 1.1, rand(-1, 1), 0.8, rand(-1, 1), 2.4, 0.55);
       if (P.nOn && Math.random() < dt * 40) { const ex = P.m.exhaust; if (ex) { const w = ex.clone(); P.m.g.localToWorld(w); puff(w.x, w.y, w.z, Math.random() < 0.5 ? '#3ad1ff' : '#ff9f1c', 0.5, 0.25, -P.vx * 0.2, 0.2, -P.vz * 0.2, -0.6, 1); } }
       if (P.nOn && !G.nitroSnd) { G.nitroSnd = true; sfx('nitro', { volume: 0.6 }); } if (!P.nOn) G.nitroSnd = false;
       if (P.hp < P.s.hp * 0.35 && Math.random() < dt * 10) puff(P.x, P.y + 1.1, P.z, P.hp < P.s.hp * 0.15 ? '#3a3036' : '#9a9aa0', 0.9, 1.4, rand(-0.4, 0.4), 1.6, rand(-0.4, 0.4), 1.4, 0.5);
@@ -1515,6 +1521,7 @@
     updFx(dt);
     updCam(dt);
     sun.position.set(me.x + 60, 110, me.z + 40); sun.target.position.set(me.x, 0, me.z);
+    if (window.LSPDriveWorld) try { LSPDriveWorld.update(me.x, me.z, dt || 0.016, camera); } catch (e) { console.error('world update', e); }
     if (RPX()) RPX().frame(dt || 0.016);
     if (window.LSPDriveReal) LSPDriveReal.frame(dt || 0.016);
     if (FX.on && FX.comp) FX.comp.render(); else renderer.render(scene, camera);
@@ -1594,22 +1601,27 @@
 
   /* ---- minimap ---- */
   let miniBase = null;
-  const MX = BOUND.x1 + 4, MZ = BOUND.z1 + 4;
+  // the map canvas covers the whole island at MS pixels per metre (north up, +x to the left)
+  const MX = BOUND.x1 + 4, MZ = BOUND.z1 + 4, MS = 0.5;
   function buildMiniBase() {
-    const W = MX - (BOUND.x0 - 4), H = MZ - (BOUND.z0 - 4), c = document.createElement('canvas'); c.width = W; c.height = H;
+    const W = Math.ceil((MX - (BOUND.x0 - 4)) * MS), H = Math.ceil((MZ - (BOUND.z0 - 4)) * MS), c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d'), X = (x) => MX - x, Z = (z) => MZ - z;
-    g.fillStyle = '#7fb66a'; g.fillRect(0, 0, W, H);
-    g.fillStyle = '#b48a5c'; g.fillRect(0, 0, X(PARK_X0), H);
+    g.scale(MS, MS);
+    g.fillStyle = '#3f8fc4'; g.fillRect(0, 0, W / MS, H / MS);
+    g.fillStyle = '#e8d6a6'; g.fillRect(X(LAND + 28), Z(LAND + 28), (LAND + 28) * 2, (LAND + 28) * 2);
+    g.fillStyle = '#7fb66a'; g.fillRect(X(LAND), Z(LAND), LAND * 2, LAND * 2);
+    if (window.LSPDriveWorld) try { LSPDriveWorld.drawMap(g, X, Z); } catch (e) { console.error('world map', e); }
+    g.fillStyle = '#b48a5c'; g.fillRect(X(CORE.x1), Z(CITY_Z1), CORE.x1 - PARK_X0, CITY_Z1 - CORE.z0);
     g.fillStyle = '#c3c8d0';
     for (let bx = 0; bx < NB; bx++) for (let bz = 0; bz < NB; bz++) { const x0 = RX(bx) + HALF, z0 = RX(bz) + HALF, S = CELL - ROAD; g.fillStyle = PARKS.includes(bx + ',' + bz) ? '#6aa857' : '#c3c8d0'; g.fillRect(X(x0 + S), Z(z0 + S), S, S); }
     g.fillStyle = 'rgba(214,31,48,.35)'; g.fillRect(X(TURF.x1), Z(TURF.z1), TURF.x1 - TURF.x0, TURF.z1 - TURF.z0);
     g.fillStyle = '#9aa2b0';
-    for (const b of new Set([].concat(...CG.values()))) if (b.x1 - b.x0 > 3) g.fillRect(X(b.x1), Z(b.z1), b.x1 - b.x0, b.z1 - b.z0);
+    for (const b of new Set([].concat(...CG.values()))) if (b.x1 - b.x0 > 3 && b.x1 - b.x0 < 200 && b.z1 - b.z0 < 200) g.fillRect(X(b.x1), Z(b.z1), b.x1 - b.x0, b.z1 - b.z0);
     g.fillStyle = '#4d525b';
     for (let i = 0; i <= NB; i++) { g.fillRect(X(223), Z(RX(i) + HALF), 446, ROAD); g.fillRect(X(RX(i) + HALF), Z(223), ROAD, 446); }
     g.fillStyle = 'rgba(160,110,60,.7)'; g.lineWidth = 6; g.strokeStyle = 'rgba(120,80,40,.55)';
     g.beginPath(); RACES[1].cps.forEach(([x, z], i) => (i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z)))); g.closePath(); g.stroke();
-    miniBase = c;
+    miniBase = c; WORLD.map = { c, MX, MZ, MS };
   }
   function drawMini() {
     const cv = $('#d-map'), g = cv.getContext('2d'), W = cv.width, H = cv.height, me = G.mode === 'drive' ? P : F;
@@ -1618,7 +1630,7 @@
     g.beginPath(); g.arc(W / 2, H / 2, W / 2, 0, TAU); g.clip();
     g.fillStyle = '#7fb66a'; g.fillRect(0, 0, W, H);
     g.translate(W / 2, H / 2); g.rotate(rot); g.scale(zoom, zoom);
-    g.drawImage(miniBase, -(MX - me.x), -(MZ - me.z));
+    g.drawImage(miniBase, -(MX - me.x), -(MZ - me.z), miniBase.width / MS, miniBase.height / MS);
     g.restore();
     const cr = Math.cos(rot), sr = Math.sin(rot);
     const at = (x, z, clampEdge) => { const dx = me.x - x, dy = me.z - z; let sx = (dx * cr - dy * sr) * zoom, sy = (dx * sr + dy * cr) * zoom; const d = Math.hypot(sx, sy), lim = W / 2 - 12; if (d > lim) { if (!clampEdge) return null; sx *= lim / d; sy *= lim / d; } return [W / 2 + sx, H / 2 + sy]; };

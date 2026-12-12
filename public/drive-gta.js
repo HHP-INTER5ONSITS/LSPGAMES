@@ -116,12 +116,12 @@
   function glowTex() { if (gt) return gt; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), r = x.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.3, 'rgba(255,255,255,.5)'); r.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = r; x.fillRect(0, 0, 64, 64); gt = new T.CanvasTexture(c); return gt; }
 
   const NB = () => C.NB, node = (i, j) => [C.RX(i), C.RX(j)];
-  const nearestNode = (x, z) => [clamp(Math.round((x - C.RX(0)) / C.CELL), 0, NB()), clamp(Math.round((z - C.RX(0)) / C.CELL), 0, NB())];
+  const nearestNode = (x, z) => C.nearestNode(x, z), okNode = (i, j) => C.okNode(i, j);
   function spawnCop(mode, nearSeen) {
     const m = me(), ref = nearSeen && W.lastSeen ? W.lastSeen : m;
     let best = null;
     for (let k = 0; k < 50; k++) {
-      const i = Math.floor(rnd(0, NB() + 1)), j = Math.floor(rnd(0, NB() + 1)), [x, z] = node(i, j), d = Math.hypot(x - ref.x, z - ref.z);
+      const [ri, rj] = nearestNode(ref.x, ref.z), i = ri + Math.round(rnd(-3.4, 3.4)), j = rj + Math.round(rnd(-3.4, 3.4)); if (!okNode(i, j)) continue; const [x, z] = node(i, j), d = Math.hypot(x - ref.x, z - ref.z);
       if (d > (mode === 'patrol' ? 60 : 85) && d < 200 && !los(x, z, m.x, m.z)) { best = [i, j]; break; }
       if (!best && d > 70) best = [i, j];
     }
@@ -131,7 +131,7 @@
   }
   function removeCop(c) { C.scene.remove(c.m.g); W.cops.splice(W.cops.indexOf(c), 1); }
   function pickNext(c, tx, tz) {
-    const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [c.ni + a, c.nj + b]).filter(([i, j]) => i >= 0 && j >= 0 && i <= NB() && j <= NB());
+    const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [c.ni + a, c.nj + b]).filter(([i, j]) => okNode(i, j));
     let pool = opts.filter(([i, j]) => !c.prev || i !== c.prev[0] || j !== c.prev[1]); if (!pool.length) pool = opts;
     let n;
     if (tx == null) n = pool[Math.floor(Math.random() * pool.length)];
@@ -241,7 +241,7 @@
     const sp = Math.hypot(p.vx, p.vz); if (sp < 8) return;
     const ax = Math.abs(p.vx) > Math.abs(p.vz), [i0, j0] = nearestNode(m.x, m.z);
     const i = ax ? i0 + Math.sign(p.vx) * 2 : i0, j = ax ? j0 : j0 + Math.sign(p.vz) * 2;
-    if (i < 0 || j < 0 || i > NB() || j > NB()) return;
+    if (!okNode(i, j)) return;
     const [x, z] = node(i, j); if (Math.hypot(x - m.x, z - m.z) < 70) return;
     for (const s of [-1, 1]) {
       const c = spawnCop('block'); if (!c) return;

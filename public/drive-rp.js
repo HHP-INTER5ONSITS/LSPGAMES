@@ -642,21 +642,27 @@
     D3.beam.visible = true; D3.beam.position.set(g.x, 60, g.z);
   }
   function mapHtml() {
-    return `<canvas id="rp-mapcv" width="600" height="600" style="width:100%;border-radius:12px;background:#7fb66a;touch-action:none"></canvas><p class="muted" style="font-size:12px;margin:6px 0">Tap a place to set the GPS.</p>${places().map((p, i) => `<button class="rp-row" data-gps="${i}" style="width:100%;border:0;cursor:pointer;text-align:left"><span style="font-size:22px">${p.icon}</span><b style="flex:1">${p.name}</b><span class="muted">${distTo(p)}</span></button>`).join('')}${S.gps ? '<button class="btn ghost" data-gps="off">✕ Stop GPS</button>' : ''}`;
+    return `<div class="rp-cats" style="margin:0 0 8px"><button data-mapz="city" class="${MAPZ === 'city' ? 'on' : ''}">City centre</button><button data-mapz="island" class="${MAPZ === 'island' ? 'on' : ''}">Whole island · 5 km</button></div><canvas id="rp-mapcv" width="600" height="600" style="width:100%;border-radius:12px;background:#7fb66a;touch-action:none"></canvas><p class="muted" style="font-size:12px;margin:6px 0">Tap a place to set the GPS.</p>${places().map((p, i) => `<button class="rp-row" data-gps="${i}" style="width:100%;border:0;cursor:pointer;text-align:left"><span style="font-size:22px">${p.icon}</span><b style="flex:1">${p.name}</b><span class="muted">${distTo(p)}</span></button>`).join('')}${S.gps ? '<button class="btn ghost" data-gps="off">✕ Stop GPS</button>' : ''}`;
   }
   const distTo = (p) => { const me = E.G.mode === 'drive' ? E.getP() : E.getF(), d = Math.hypot(p.x - me.x, p.z - me.z); return d > 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m'; };
+  let MAPZ = 'city';
   function drawMap() {
-    const cv = $('#rp-mapcv'); if (!cv) return; const g = cv.getContext('2d'), W = 600, x0 = -245, x1 = 345, z0 = -245, z1 = 480, sc = W / Math.max(x1 - x0, z1 - z0), off = (W - (x1 - x0) * sc) / 2;
+    const cv = $('#rp-mapcv'); if (!cv) return; const isl = MAPZ === 'island', g = cv.getContext('2d'), W = 600, x0 = isl ? -2500 : -245, x1 = isl ? 2500 : 345, z0 = isl ? -2500 : -245, z1 = isl ? 2500 : 480, sc = W / Math.max(x1 - x0, z1 - z0), off = (W - (x1 - x0) * sc) / 2;
     // same orientation as the minimap: north (+z) up, +x to the left
     const X = (x) => (x1 - x) * sc + off, Z = (z) => (z1 - z) * sc, R = (ax, az, bx, bz) => g.fillRect(X(Math.max(ax, bx)), Z(Math.max(az, bz)), Math.abs(bx - ax) * sc, Math.abs(bz - az) * sc);
-    g.fillStyle = '#7fb66a'; g.fillRect(0, 0, W, W); g.fillStyle = '#b48a5c'; R(223, -236, 332, 236);
+    g.fillStyle = '#7fb66a'; g.fillRect(0, 0, W, W);
+    const base = E.WORLD && E.WORLD.map;
+    if (base) { const { c, MX, MZ, MS } = base; g.drawImage(c, (MX - x1) * MS, (MZ - z1) * MS, (x1 - x0) * MS, (z1 - z0) * MS, off, 0, (x1 - x0) * sc, (z1 - z0) * sc); }
+    g.fillStyle = '#b48a5c'; R(223, -236, 332, 236);
     g.fillStyle = '#c3c8d0'; for (let bx = 0; bx < 6; bx++) for (let bz = 0; bz < 6; bz++) R(E.RX(bx) + 7, E.RX(bz) + 7, E.RX(bx) + 65, E.RX(bz) + 65);
     g.fillStyle = 'rgba(214,31,48,.45)'; R(E.TURF.x0, E.TURF.z0, E.TURF.x1, E.TURF.z1);
     g.fillStyle = '#4d525b'; for (let i = 0; i <= 6; i++) { R(-223, E.RX(i) - 7, 223, E.RX(i) + 7); R(E.RX(i) - 7, -223, E.RX(i) + 7, 223); }
     R(-7, 216, 7, 300);
     EXT.forEach((m) => m.drawMap && m.drawMap(g, R, X, Z, sc));
     g.font = '22px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    for (const p of places()) if (p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1) { g.fillStyle = '#fff'; g.beginPath(); g.arc(X(p.x), Z(p.z), 15, 0, 7); g.fill(); g.fillText(p.icon, X(p.x), Z(p.z) + 1); }
+    const pr = isl ? 10 : 15; g.font = (isl ? 14 : 22) + 'px system-ui';
+    for (const p of places()) if (p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1) { g.fillStyle = '#fff'; g.beginPath(); g.arc(X(p.x), Z(p.z), pr, 0, 7); g.fill(); g.fillText(p.icon, X(p.x), Z(p.z) + 1); }
+    if (isl) { g.font = '700 15px system-ui'; g.fillStyle = 'rgba(22,32,61,.75)'; for (const [n, x, z] of [['Midtown', -420, -380], ['Suburbs', -1500, 400], ['Industrial zone', 600, 1650], ['Farms', -1500, 1900], ['Forest', -1850, -1600], ['Beach town', 2000, -300], ['Suburbs', 900, -1300], ['Downtown', 0, 0]]) g.fillText(n, X(x), Z(z)); }
     if (S.gps) { g.strokeStyle = '#ffb31a'; g.lineWidth = 4; g.beginPath(); g.arc(X(S.gps.x), Z(S.gps.z), 19, 0, 7); g.stroke(); }
     const me = E.G.mode === 'drive' ? E.getP() : E.getF(); g.save(); g.translate(X(me.x), Z(me.z)); g.rotate(-me.h); g.fillStyle = '#2f6bff'; g.beginPath(); g.moveTo(0, -12); g.lineTo(8, 9); g.lineTo(-8, 9); g.closePath(); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); g.restore();
     cv.onclick = (e) => { const r = cv.getBoundingClientRect(), px = ((e.clientX - r.left) / r.width) * W, pz = ((e.clientY - r.top) / r.height) * W; let best = null; for (const p of places()) { const d = Math.hypot(X(p.x) - px, Z(p.z) - pz); if (d < 30 && (!best || d < best.d)) best = { d, p }; } if (best) { setGps(best.p); openPhone('maps'); } };
@@ -724,7 +730,7 @@
     if (app === 'eats') wireEats();
     if (app === 'jobs') wireJobs(() => openPhone('jobs'));
     if (app === 'home') wireDesigner(() => openPhone('home'));
-    if (app === 'maps') { drawMap(); $$('#rp-win [data-gps]').forEach((b) => (b.onclick = () => { if (b.dataset.gps === 'off') setGps(null); else setGps(places()[+b.dataset.gps]); openPhone('maps'); })); }
+    if (app === 'maps') { drawMap(); $$('#rp-win [data-mapz]').forEach((b) => (b.onclick = () => { MAPZ = b.dataset.mapz; openPhone('maps'); })); $$('#rp-win [data-gps]').forEach((b) => (b.onclick = () => { if (b.dataset.gps === 'off') setGps(null); else setGps(places()[+b.dataset.gps]); openPhone('maps'); })); }
     { const xa = EXT.flatMap((m) => m.apps || []).find((a) => a.id === app); if (xa && xa.wire) xa.wire(); }
     $$('#rp-win [data-use]').forEach((x) => (x.onclick = () => { const it = S.stuff[+x.dataset.use], p = PRODUCTS.find((q) => q.id === it.id); closeUi(); activity('use', `Using your ${it.name.toLowerCase()}`, 5, Object.fromEntries(Object.entries(p.use).map(([k, v]) => [k, v / 5]))); }));
   }
