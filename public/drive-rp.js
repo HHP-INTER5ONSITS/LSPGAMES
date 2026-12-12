@@ -484,6 +484,20 @@
   }
   function receive(n, label) { n = Math.round(n); if (n <= 0) return; S.cash += n; txn(label, n); notify(`📲 LSP UPI: ${fmt$(n)} received · ${label}`); hud(); }
   function notify(m) { S.notes = S.notes || []; S.notes.unshift({ m, day: S.day, at: clockTxt() }); if (S.notes.length > 30) S.notes.length = 30; say(m, 3600); }
+  // buy something in a real shop (the LSP Mall): pay now, take it home now, no delivery
+  function buyNow(pid, where) {
+    const p = PRODUCTS.find((q) => q.id === pid); if (!p) return false;
+    if (p.phone ? (S.phones || []).includes(p.id) : p.furni ? has(p.id) : false) { say('You already own that.'); return false; }
+    if (!pay(p.price, `🛍️ ${where || 'LSP Mall'} · ${p.name}`)) { say(`You need ${fmt$(p.price)} for the ${p.name}.`); return false; }
+    if (p.phone) (S.phones = S.phones || []).push(p.id);
+    if (p.food) for (const [k, n] of Object.entries(p.food)) S.pantry[k] = (S.pantry[k] || 0) + n;
+    else if (p.furni) { if (!has(p.id)) S.owned.push(p.id); applyFurniture(curHouse()); }
+    else if (p.phone) S.phone = p.id;
+    else addStuff({ id: p.id, name: p.name, icon: p.icon });
+    save(); hud(); L.sfx && L.sfx('cash');
+    notify(`🛍️ You bought ${p.icon} ${p.name}${p.food ? ' (in your fridge)' : p.furni ? (S.home != null ? ' (set up in your house)' : ' (it will be in your house when you buy one)') : p.phone ? ' (your new phone!)' : ' (in 📱 My stuff)'}`);
+    return true;
+  }
   function addStuff(it) { S.stuff = S.stuff || []; const e = S.stuff.find((q) => q.id === it.id); if (e) e.n++; else S.stuff.push({ ...it, n: 1 }); }
 
   /* ---------- LSP Store: 100 products, delivered to you ---------- */
@@ -667,6 +681,8 @@
   const cardLimit = () => 500 + 1000 * Object.keys(S.biz || {}).length + (S.home != null ? Math.min(50000, Math.floor(design().price / 10)) : 0);
 
   /* ---------- your phone ---------- */
+  const APP_COLORS = { upi: 'linear-gradient(160deg,#7b5cff,#4b2fd6)', wallet: 'linear-gradient(160deg,#2b2b2f,#0b0b0d)', web: 'linear-gradient(160deg,#4aa3ff,#1f5fe0)', play: 'linear-gradient(160deg,#34d399,#0f9f6e)', maps: 'linear-gradient(160deg,#5ee07a,#22a447)', notes: 'linear-gradient(160deg,#ff6b5e,#e5352a)', settings: 'linear-gradient(160deg,#a7adb8,#6b7280)', store: 'linear-gradient(160deg,#ffb340,#ff7a00)', orders: 'linear-gradient(160deg,#c9a77a,#8a6a44)', biz: 'linear-gradient(160deg,#2b3a6b,#121a36)', stuff: 'linear-gradient(160deg,#ff5f8f,#e0245e)', eats: 'linear-gradient(160deg,#ff8a3d,#e6450f)', jobs: 'linear-gradient(160deg,#3ea0ff,#0a6ad8)', home: 'linear-gradient(160deg,#4fd1e0,#1595a8)' };
+  const appColor = (id) => { if (APP_COLORS[id]) return APP_COLORS[id]; let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) % 360; return `linear-gradient(160deg,hsl(${h},75%,58%),hsl(${(h + 20) % 360},70%,42%))`; };
   const phoneP = () => PRODUCTS.find((p) => p.id === S.phone);
   function openPhone(app) {
     stopAct(); if (shift) return;
@@ -675,7 +691,9 @@
     const APPS = ALL.filter(([id]) => installed(id));
     if (app && !installed(app)) app = 'play';
     let body = '';
-    if (!app) body = `<div class="ph-apps">${APPS.map(([id, ic, l]) => `<button data-papp="${id}"><span>${ic}</span>${l}</button>`).join('')}</div>`;
+    const DOCK = ['upi', 'maps', 'store', 'settings'].filter((id) => installed(id));
+    const tile = ([id, ic, l]) => `<button data-papp="${id}"><span style="--a:${appColor(id)}">${ic}</span>${l}</button>`;
+    if (!app) body = `<div class="ph-widget"><div class="ph-wt">${clockTxt().replace(/\s?[AP]M/i, '')}</div><div class="ph-wd">Day ${S.day} · LSP City</div><div class="ph-wc">${fmt$(S.cash)} <small>in LSP UPI</small></div></div><div class="ph-apps">${APPS.filter(([id]) => !DOCK.includes(id)).map(tile).join('')}</div><div class="ph-dots"><i class="on"></i><i></i></div><div class="ph-dock">${ALL.filter(([id]) => DOCK.includes(id)).map(tile).join('')}</div>`;
     else if (app === 'upi') body = `<div class="ph-bal"><small>LSP UPI balance</small><b>${fmt$(S.cash)}</b><small>${(window.Social && Social.me()) || 'you'}@lspupi</small></div><p class="muted" style="font-size:12px;margin:6px 0">Scan & pay at shops and stalls. Customers pay you by scanning your QR.</p>${(S.txns || []).slice(0, 25).map((t) => `<div class="rp-row"><div style="flex:1"><b style="font-size:13px">${t.label}</b><div class="muted" style="font-size:11px">Day ${t.day} · ${t.at}</div></div><b style="color:${t.amt >= 0 ? '#14c79a' : '#ff4d5e'}">${t.amt >= 0 ? '+' : '−'}${fmt$(Math.abs(t.amt))}</b></div>`).join('') || '<p class="muted">No payments yet.</p>'}`;
     else if (app === 'wallet') body = `<div class="ph-card" style="background:linear-gradient(135deg,#16203d,#2f6bff)"><small>LSP UPI</small><b>${fmt$(S.cash)}</b></div>${S.card ? `<div class="ph-card" style="background:linear-gradient(135deg,#6a3fa0,#ff4d8b)"><small>LSP Credit Card · ${S.card.no.slice(0, 4)} •••• ${S.card.no.slice(-4)}</small><b>${fmt$(cardLeft())} left</b><small>Bill ${fmt$(S.card.due)} of ${fmt$(S.card.limit)}</small></div>` : '<p class="muted">No credit card yet. Get one in the Bank app on a laptop.</p>'}${Object.values(S.biz || {}).map((o) => `<div class="ph-card" style="background:linear-gradient(135deg,#ffb31a,#ff8a3d);color:#16203d"><small>Business ID · TAXIN</small><b style="font-family:ui-monospace,monospace;font-size:15px">${o.taxin}</b><small>${o.name}</small></div>`).join('')}${bankHtml()}`;
     else if (app === 'store') body = storeHtml(D3.cat || 'Phones', D3.q || '');
@@ -692,7 +710,10 @@
     else if (app === 'home') body = designerHtml();
     else { const xa = EXT.flatMap((m) => m.apps || []).find((a) => a.id === app); if (xa) body = xa.html(); }
     const title = app ? ALL.find((a) => a[0] === app) : null;
-    openUi(`<div class="ph" style="--ph:${color}"><div class="ph-bar"><span>${clockTxt()}</span><span>${name}</span><span>📶 🔋</span></div><div class="ph-top">${app ? '<button data-papp="" class="ph-back">‹</button>' : ''}<b>${title ? title[1] + ' ' + title[2] : '📱 Home'}</b><button class="x" data-ui="close">✕</button></div><div class="ph-body">${body}</div></div>`);
+    const wasOpen = $('#rp-win') && $('#rp-win').classList.contains('phone') && ui;
+    const bat = Math.max(8, 100 - Math.floor(((S.time || 480) - 360) / 12)) | 0;
+    const status = `<svg viewBox="0 0 18 12" class="ph-sig"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 16 12" class="ph-wifi"><path d="M8 11.5 5.6 9a3.4 3.4 0 0 1 4.8 0z"/><path d="M3.4 6.8a6.5 6.5 0 0 1 9.2 0l-1.3 1.3a4.7 4.7 0 0 0-6.6 0z"/><path d="M1.2 4.6a9.6 9.6 0 0 1 13.6 0l-1.3 1.3a7.8 7.8 0 0 0-11 0z"/></svg><span class="ph-bat"><i style="width:${bat}%"></i></span>`;
+    openUi(`<div class="ph${app ? ' in-app' : ' on-home'}${wasOpen ? ' still' : ''}" style="--ph:${color}"><div class="ph-screen"><div class="ph-bar"><span class="ph-time">${clockTxt().replace(/\s?[AP]M/i, '')}</span><i class="ph-island"></i><span class="ph-st">${status}</span></div>${app ? `<div class="ph-top"><button data-papp="" class="ph-back">‹ Home</button><button class="x" data-ui="close" aria-label="Close">✕</button></div><h2 class="ph-title">${title ? title[2] : ''}</h2>` : '<button class="x ph-close" data-ui="close" aria-label="Close">✕</button>'}<div class="ph-body">${body}</div><div class="ph-home" data-papp=""></div></div><small class="ph-model">${name}</small></div>`);
     $('#rp-win').classList.add('phone');
     $$('#rp-win [data-papp]').forEach((x) => (x.onclick = () => openPhone(x.dataset.papp || null)));
     if (app === 'store') wireStore((c, q) => { if (c) D3.cat = c; D3.q = q; openPhone('store'); });
@@ -997,7 +1018,7 @@
   /* ---------- extensions (city buildings, mafia, airport) plug in here ---------- */
   const EXT = []; let KIT = null;
   function makeKit() {
-    return { get E() { return E; }, get S() { return S; }, Y0, OBJ, BUILD, obj, building, adapter, insideB, pushCols, openUi, closeUi, isUi: () => ui, say, notify, toast: (m, t) => toast(m, t), fmt$, save, hud, pay, canPay, receive, txn, cardLeft, addStuff, addNeeds, activity, stopAct, showQR, openPhone, openLaptop, setGps, FOODS, openFridge, openStove, sleepUi, addToCart, checkout, getCart: () => cart, startShift, SET, installed, goodMorning, places: PLACES, absMin, clockTxt, hour, curHouse, wrapA, clamp, T3, goFloor, tower: () => T3, enterCity: () => RP.enter() };
+    return { get E() { return E; }, get S() { return S; }, Y0, OBJ, BUILD, obj, building, adapter, insideB, pushCols, openUi, closeUi, isUi: () => ui, say, notify, toast: (m, t) => toast(m, t), fmt$, save, hud, pay, canPay, receive, txn, cardLeft, addStuff, addNeeds, activity, buyNow, PRODUCTS, ownedP, stopAct, showQR, openPhone, openLaptop, setGps, FOODS, openFridge, openStove, sleepUi, addToCart, checkout, getCart: () => cart, startShift, SET, installed, goodMorning, places: PLACES, absMin, clockTxt, hour, curHouse, wrapA, clamp, T3, goFloor, tower: () => T3, enterCity: () => RP.enter() };
   }
   /* ---------- the module LSP Drive calls ---------- */
   const RP = (window.LSPDriveRP = {
@@ -1017,15 +1038,40 @@
       $('#rp-act-x').onclick = stopAct;
       const st = document.createElement('style'); st.textContent = `#s-drive .d-obj{top:calc(112px + env(safe-area-inset-top,0px))} #s-drive .lf-act{top:calc(112px + env(safe-area-inset-top,0px))}
 #rp-phone{cursor:pointer;border:0;font-size:16px}
-#rp-win.phone{width:min(360px,94vw);max-height:92vh;padding:0;background:transparent;box-shadow:none;overflow:visible}
-.ph{background:#0b0f1c;border:10px solid var(--ph);border-radius:34px;overflow:hidden;box-shadow:0 20px 60px #000a;display:flex;flex-direction:column;max-height:88vh;color:#16203d}
-.ph-bar{display:flex;justify-content:space-between;color:#fff;font:600 11px system-ui;padding:6px 14px;background:#0b0f1c}
-.ph-top{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#fff;border-bottom:1px solid #e1e6ef}.ph-top b{flex:1}.ph-back{border:0;background:#eef1f6;border-radius:10px;font-size:20px;width:34px;height:30px;cursor:pointer}
-.ph .lf-in{background:#fff;color:#16203d;border:1px solid #d9dee8}
-.ph-body{background:#f6f8fc;padding:12px;overflow:auto;flex:1;min-height:380px}.ph-body .lf-grid{grid-template-columns:1fr 1fr}
-.ph-apps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:8px 2px}.ph-apps button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:6px;font:600 12px system-ui;color:#16203d;cursor:pointer}.ph-apps span{font-size:28px;width:58px;height:58px;display:grid;place-items:center;background:#fff;border-radius:18px;box-shadow:0 3px 10px #16203d22}
-.ph-bal{background:linear-gradient(135deg,#16203d,#2f6bff);color:#fff;border-radius:16px;padding:14px;display:flex;flex-direction:column}.ph-bal b{font:700 30px Fredoka,system-ui}
-.ph-card{color:#fff;border-radius:16px;padding:14px;margin-bottom:10px;display:flex;flex-direction:column;gap:2px}.ph-card b{font:700 24px Fredoka,system-ui}
+#rp-win.phone{width:min(372px,94vw);max-height:94vh;padding:0;background:transparent;box-shadow:none;overflow:visible;border:0;outline:0}
+.ph{position:relative;padding:5px;border-radius:52px;background:linear-gradient(145deg,color-mix(in srgb,var(--ph) 70%,#fff),var(--ph) 35%,color-mix(in srgb,var(--ph) 60%,#000));box-shadow:0 0 0 1px #0006,0 30px 80px #000c,inset 0 0 2px #fff8;animation:phUp .32s cubic-bezier(.2,.9,.3,1.1);color:#111}
+.ph.still{animation:none}
+.ph::before,.ph::after{content:'';position:absolute;width:4px;border-radius:3px;background:color-mix(in srgb,var(--ph) 60%,#000);left:-3px}
+.ph::before{top:120px;height:34px;box-shadow:0 52px 0 color-mix(in srgb,var(--ph) 60%,#000)}.ph::after{left:auto;right:-3px;top:150px;height:70px}
+@keyframes phUp{from{transform:translateY(60px) scale(.94);opacity:0}}
+.ph-screen{position:relative;border-radius:47px;overflow:hidden;background:#000;border:6px solid #000;display:flex;flex-direction:column;height:min(760px,86vh)}
+.on-home .ph-screen{background:radial-gradient(120% 70% at 20% 0%,#ff9a6b 0%,transparent 55%),radial-gradient(110% 80% at 100% 30%,#7b5cff 0%,transparent 60%),linear-gradient(180deg,#2a3a8f,#0d1433 70%)}
+.ph-bar{position:relative;display:flex;justify-content:space-between;align-items:center;height:44px;padding:0 26px 0 30px;font:600 15px -apple-system,system-ui;color:#fff;flex:none;z-index:2}
+.in-app .ph-bar{color:#111;background:#f2f2f7}
+.ph-island{position:absolute;left:50%;top:9px;transform:translateX(-50%);width:110px;height:30px;border-radius:20px;background:#000}
+.ph-st{display:flex;align-items:center;gap:5px}.ph-st svg{height:11px;fill:currentColor}.ph-sig{width:17px}.ph-wifi{width:16px}
+.ph-bat{width:25px;height:12px;border:1.5px solid currentColor;border-radius:4px;padding:1px;position:relative;opacity:.95}.ph-bat::after{content:'';position:absolute;right:-4px;top:3px;width:2px;height:4px;border-radius:1px;background:currentColor}.ph-bat i{display:block;height:100%;border-radius:2px;background:currentColor}
+.ph-close{position:absolute;right:14px;top:50px;z-index:3;width:28px;height:28px;border-radius:50%;border:0;background:#ffffff33;color:#fff;backdrop-filter:blur(8px);cursor:pointer}
+.ph-top{display:flex;justify-content:space-between;align-items:center;padding:4px 14px 0;background:#f2f2f7;flex:none}.ph-top .x{width:28px;height:28px;border-radius:50%;border:0;background:#e3e3e8;color:#3c3c43;cursor:pointer;font-size:12px}
+.ph-back{border:0;background:none;color:#0a84ff;font:500 17px -apple-system,system-ui;padding:6px 0;cursor:pointer}
+.ph-title{margin:0;padding:2px 16px 6px;font:700 30px -apple-system,system-ui;letter-spacing:-.5px;background:#f2f2f7;color:#111;flex:none}
+.ph .lf-in{background:#fff;color:#111;border:0;border-radius:10px;box-shadow:inset 0 0 0 1px #0000000f}
+.ph-body{overflow:auto;flex:1;padding:4px 14px 30px;background:#f2f2f7;-webkit-overflow-scrolling:touch}.on-home .ph-body{background:none;padding:4px 18px 10px;display:flex;flex-direction:column}
+.ph-body .lf-grid{grid-template-columns:1fr 1fr}
+.ph-body .lf-card,.ph-body .rp-row{border-radius:14px;box-shadow:none;border:0}
+.ph-widget{margin:14px 4px 18px;padding:16px 18px;border-radius:24px;background:#ffffff26;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);color:#fff;box-shadow:inset 0 0 0 1px #ffffff30}
+.ph-wt{font:300 54px -apple-system,system-ui;letter-spacing:-2px;line-height:1}.ph-wd{font:600 14px -apple-system,system-ui;opacity:.85;margin-top:4px}.ph-wc{font:700 20px -apple-system,system-ui;margin-top:10px}.ph-wc small{font-weight:500;font-size:12px;opacity:.8}
+.ph-apps{display:grid;grid-template-columns:repeat(4,1fr);gap:18px 8px;padding:0 2px;align-content:start;flex:1}
+.ph-apps button,.ph-dock button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:5px;font:500 11px -apple-system,system-ui;color:#fff;cursor:pointer;text-shadow:0 1px 3px #0008;padding:0}
+.ph-apps span,.ph-dock span{width:58px;height:58px;border-radius:15px;display:grid;place-items:center;background:var(--a);color:#fff;font-size:27px;box-shadow:0 4px 12px #0004,inset 0 1px 0 #ffffff40}
+.ph-apps span .lsp-i,.ph-dock span .lsp-i{width:30px;height:30px;stroke-width:1.9;vertical-align:0}
+.ph-apps button:active span,.ph-dock button:active span{transform:scale(.92);filter:brightness(.85)}
+.ph-dots{display:flex;justify-content:center;gap:7px;margin:10px 0}.ph-dots i{width:7px;height:7px;border-radius:50%;background:#ffffff66}.ph-dots i.on{background:#fff}
+.ph-dock{display:flex;justify-content:space-around;margin:0 2px 22px;padding:14px 10px;border-radius:30px;background:#ffffff2e;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}.ph-dock button{font-size:0;gap:0}
+.ph-home{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:#fff;cursor:pointer;z-index:3}.in-app .ph-home{background:#111}
+.ph-model{display:block;text-align:center;color:#fff;opacity:.6;font:600 11px system-ui;margin-top:8px;letter-spacing:.5px}
+.ph-bal{background:linear-gradient(135deg,#16203d,#2f6bff);color:#fff;border-radius:18px;padding:16px;display:flex;flex-direction:column}.ph-bal b{font:700 32px -apple-system,system-ui}
+.ph-card{color:#fff;border-radius:18px;padding:16px;margin-bottom:10px;display:flex;flex-direction:column;gap:2px;box-shadow:0 8px 20px #0002}.ph-card b{font:700 26px -apple-system,system-ui}
 .rp-row{display:flex;align-items:center;gap:10px;background:#fff;border-radius:12px;padding:9px 10px;margin-bottom:7px}
 .rp-cats{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}.rp-cats button{flex:none;border:1px solid #d9dee8;background:#fff;border-radius:999px;padding:6px 10px;font:600 12px system-ui;cursor:pointer}.rp-cats button.on{background:#16203d;color:#fff;border-color:#16203d}
 .rp-floors{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:6px;max-height:52vh;overflow:auto}.rp-floors button{height:38px;border:1px solid #d9dee8;border-radius:10px;background:#fff;font:700 13px system-ui;cursor:pointer}.rp-floors button.mine{background:#14c79a;color:#fff;border-color:#14c79a}.rp-floors button:first-child{grid-column:span 2;background:#16203d;color:#fff}
