@@ -1266,14 +1266,31 @@
 
   // Cinematic look (Graphics: Ultra): glow around lights and the sun, film-like colour and soft edges
   const FX = { on: false, comp: null, loading: null };
+  // Ultra also gets twice-as-sharp sun shadows
+  function sharpShadows(on) {
+    if (!sun || !sun.castShadow) return;
+    const want = on ? 4096 : 2048;
+    if (sun.shadow.mapSize.x === want) return;
+    sun.shadow.mapSize.set(want, want);
+    if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+  }
   function setFx(on) {
     FX.on = !!on;
+    sharpShadows(FX.on && !!FX.comp);
     if (!on || FX.comp || FX.loading || !renderer) return;
     const V = './vendor/addons/postprocessing/';
-    FX.loading = Promise.all([import(V + 'EffectComposer.js'), import(V + 'RenderPass.js'), import(V + 'UnrealBloomPass.js'), import(V + 'ShaderPass.js'), import(V + 'OutputPass.js'), import('./vendor/addons/shaders/FXAAShader.js')]).then(([ec, rp, ub, sp, op, fx]) => {
+    FX.loading = Promise.all([import(V + 'EffectComposer.js'), import(V + 'RenderPass.js'), import(V + 'UnrealBloomPass.js'), import(V + 'ShaderPass.js'), import(V + 'OutputPass.js'), import('./vendor/addons/shaders/FXAAShader.js'), import(V + 'GTAOPass.js')]).then(([ec, rp, ub, sp, op, fx, ao]) => {
       const w = innerWidth, h = innerHeight, rt = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, samples: 0 });
       const comp = new ec.EffectComposer(renderer, rt); comp.setPixelRatio(renderer.getPixelRatio()); comp.setSize(w, h);
       comp.addPass(new rp.RenderPass(scene, camera));
+      // ambient occlusion: soft contact shadows where things meet (kerbs, wheels, walls, corners)
+      try {
+        FX.ao = new ao.GTAOPass(scene, camera, w, h);
+        FX.ao.updateGtaoMaterial({ radius: 1.1, distanceExponent: 1.4, thickness: 1.5, scale: 1.2, samples: 12, distanceFallOff: 1, screenSpaceRadius: false });
+        FX.ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
+        FX.ao.blendIntensity = 0.85;
+        comp.addPass(FX.ao);
+      } catch (e) { console.warn('ambient occlusion off', e); }
       FX.bloom = new ub.UnrealBloomPass(new T.Vector2(w, h), 0.32, 0.55, 0.88); comp.addPass(FX.bloom);
       const grade = new sp.ShaderPass({ uniforms: { tDiffuse: { value: null }, vig: { value: 0.32 }, sat: { value: 1.08 }, warm: { value: 0.02 } },
         vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
@@ -1283,6 +1300,7 @@
       comp.addPass(new op.OutputPass()); comp.addPass(grade);
       FX.fxaa = new sp.ShaderPass(fx.FXAAShader); FX.fxaa.material.uniforms.resolution.value.set(1 / (w * renderer.getPixelRatio()), 1 / (h * renderer.getPixelRatio())); comp.addPass(FX.fxaa);
       FX.comp = comp;
+      sharpShadows(FX.on);
     }).catch((e) => { console.warn('effects off', e); FX.on = false; });
   }
 

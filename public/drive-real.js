@@ -53,6 +53,21 @@
     };
     R.envDay = mk('#3f8ee0', '#dcecf8', '#6b7466', '#fffbe8'); R.envNight = mk('#0b1430', '#1d2a48', '#15171c', null); R.envRain = mk('#5c6773', '#8d98a3', '#3a3f45', null);
     C.scene.environment = R.envDay; pm.dispose();
+    R.envSoft = R.envDay; // the soft built-in light suits rooms better than a bright photo
+    realSkies();
+  }
+  // Swap the simple reflection skies for real photographed ones (Poly Haven HDRIs, CC0) as soon as
+  // they load: car paint, glass and puddles then reflect a real city street instead of flat colour.
+  function realSkies() {
+    import('./vendor/addons/loaders/EXRLoader.js').then(({ EXRLoader }) => {
+      const loader = new EXRLoader(), pm = new T.PMREMGenerator(C.renderer);
+      const load = (file, key) => new Promise((ok) => loader.load('vendor/hdri/' + file, (tex) => {
+        const old = R[key]; R[key] = pm.fromEquirectangular(tex).texture; tex.dispose();
+        if (C.scene.environment === old) C.scene.environment = R[key];
+        ok();
+      }, undefined, () => ok()));
+      Promise.all([load('day.exr', 'envDay'), load('overcast.exr', 'envRain'), load('night.exr', 'envNight')]).then(() => pm.dispose());
+    }).catch((e) => console.warn('real skies off', e));
   }
   /* ---------- sharper roads and buildings ---------- */
   function textures() {
@@ -302,7 +317,8 @@
     C.scene.fog.color.copy(U.hor.value); C.scene.fog.near = 160 - wet * 90; C.scene.fog.far = 700 - wet * 330;
     C.sun.intensity = (0.3 + 1.9 * day) * (1 - wet * 0.65); C.sun.color.set(day < 0.45 ? '#ffc79a' : '#fff3df');
     R.cloudM.opacity = 0.75 + wet * 0.25; R.cloudM.color.setScalar(0.35 + day * 0.65 - wet * 0.35);
-    const env = day < 0.3 ? R.envNight : wet > 0.5 ? R.envRain : R.envDay; if (C.scene.environment !== env) C.scene.environment = env;
+    const inside = window.LSPDriveCity && LSPDriveCity._IN && LSPDriveCity._IN.b;
+    const env = inside ? R.envSoft : day < 0.3 ? R.envNight : wet > 0.5 ? R.envRain : R.envDay; if (C.scene.environment !== env) C.scene.environment = env;
     // lit windows and shop fronts after dark
     const glow = Math.max(0, Math.min(1, (0.55 - day) * 2.5)) + wet * 0.25;
     if (R.bmats) for (const m of R.bmats) m.emissiveIntensity = glow * 1.1;
