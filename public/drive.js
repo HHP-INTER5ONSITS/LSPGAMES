@@ -591,7 +591,7 @@
     scene.add(sun); scene.add(sun.target);
 
     // grass
-    const grass = new T.Mesh(new T.PlaneGeometry(1600, 1600), M('#6ea85a')); grass.rotation.x = -Math.PI / 2; grass.position.y = -0.03; grass.receiveShadow = true; scene.add(grass);
+    const grass = new T.Mesh(new T.PlaneGeometry(1600, 1600), M('#6ea85a')); grass.rotation.x = -Math.PI / 2; grass.position.y = -0.03; grass.receiveShadow = true; grass.userData.surface = 'grass'; scene.add(grass);
 
     // roads
     const roadTex = canvasTex(256, 64, (g, w, h) => {
@@ -600,14 +600,14 @@
       g.fillStyle = '#e8e8e8'; g.fillRect(0, 3, w, 2); g.fillRect(0, h - 5, w, 2);
       for (let x = 0; x < w; x += 64) g.fillRect(x, h / 2 - 1.5, 34, 3);
     }, [446 / 16, 1]);
-    const roadMat = new T.MeshStandardMaterial({ map: roadTex, roughness: 0.92 });
+    const roadMat = new T.MeshStandardMaterial({ map: roadTex, roughness: 0.92 }); roadMat.userData.surface = 'road';
     for (let i = 0; i <= NB; i++) {
       const a = new T.Mesh(new T.PlaneGeometry(446, ROAD), roadMat); a.rotation.x = -Math.PI / 2; a.position.set(0, 0.01, RX(i)); a.receiveShadow = true; scene.add(a);
       const b = new T.Mesh(new T.PlaneGeometry(446, ROAD), roadMat); b.rotation.set(-Math.PI / 2, 0, Math.PI / 2); b.position.set(RX(i), 0.012, 0); b.receiveShadow = true; scene.add(b);
     }
     const xing = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#3d4046'; g.fillRect(0, 0, w, h); g.fillStyle = '#e8e8e8'; for (let x = 4; x < w; x += 9) { g.fillRect(x, 0, 5, 7); g.fillRect(x, h - 7, 5, 7); g.fillRect(0, x, 7, 5); g.fillRect(w - 7, x, 7, 5); } });
     xing.wrapS = xing.wrapT = T.ClampToEdgeWrapping;
-    const xm = new T.MeshStandardMaterial({ map: xing, roughness: 0.92 });
+    const xm = new T.MeshStandardMaterial({ map: xing, roughness: 0.92 }); xm.userData.surface = 'crossing';
     for (let i = 0; i <= NB; i++) for (let j = 0; j <= NB; j++) { const p = new T.Mesh(new T.PlaneGeometry(ROAD + 0.2, ROAD + 0.2), xm); p.rotation.x = -Math.PI / 2; p.position.set(RX(i), 0.016, RX(j)); p.receiveShadow = true; scene.add(p); }
 
     // window textures: a 4x4 sheet of slightly different windows per palette
@@ -717,8 +717,8 @@
       WORLD.shopGlassLit = true; }
     const addMerged = (geos, mat, cast) => { const m = new T.Mesh(merge(geos), mat); m.castShadow = !!cast; m.receiveShadow = true; scene.add(m); return m; };
     addMerged(roofGeos, M('#6c717a'), true);
-    addMerged(walkGeos, M('#b9bec7', { roughness: 0.95 }), false);
-    addMerged(parkGeos, M('#5f9e4b'), false);
+    addMerged(walkGeos, M('#b9bec7', { roughness: 0.95 }), false).userData.surface = 'walk';
+    addMerged(parkGeos, M('#5f9e4b'), false).userData.surface = 'park';
 
     // shelters: home garage + hideouts
     const shelter = (c, roofCol, padCol, label, labelBg) => {
