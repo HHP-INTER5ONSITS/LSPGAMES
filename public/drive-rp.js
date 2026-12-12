@@ -490,13 +490,20 @@
     if (p.phone ? (S.phones || []).includes(p.id) : p.furni ? has(p.id) : false) { say('You already own that.'); return false; }
     if (!pay(p.price, `🛍️ ${where || 'LSP Mall'} · ${p.name}`)) { say(`You need ${fmt$(p.price)} for the ${p.name}.`); return false; }
     if (p.phone) (S.phones = S.phones || []).push(p.id);
+    // things you buy in a shop come in a box: carry it home and press E there to open it
+    if (boxed(p)) { (S.boxes = S.boxes || []).push({ pid: p.id }); save(); hud(); L.sfx && L.sfx('cash'); notify(`📦 You bought ${p.icon} ${p.name}. You're carrying the box. ${S.home != null ? 'Take it home and press E to open it.' : 'Press E to open it (or buy a house first).'}`); return true; }
+    giveItem(p);
+    save(); hud(); L.sfx && L.sfx('cash');
+    notify(`🛍️ You bought ${p.icon} ${p.name}${p.food ? ' (in your fridge)' : p.furni ? (S.home != null ? ' (set up in your house)' : ' (it will be in your house when you buy one)') : p.phone ? ' (your new phone!)' : ' (in 📱 My stuff)'}`);
+    return true;
+  }
+  const boxed = (p) => !p.food && p.cat !== 'Groceries';
+  // the item itself: food to the fridge, furniture into the house, the rest into My stuff
+  function giveItem(p) {
     if (p.food) for (const [k, n] of Object.entries(p.food)) S.pantry[k] = (S.pantry[k] || 0) + n;
     else if (p.furni) { if (!has(p.id)) S.owned.push(p.id); applyFurniture(curHouse()); }
     else if (p.phone) S.phone = p.id;
     else addStuff({ id: p.id, name: p.name, icon: p.icon });
-    save(); hud(); L.sfx && L.sfx('cash');
-    notify(`🛍️ You bought ${p.icon} ${p.name}${p.food ? ' (in your fridge)' : p.furni ? (S.home != null ? ' (set up in your house)' : ' (it will be in your house when you buy one)') : p.phone ? ' (your new phone!)' : ' (in 📱 My stuff)'}`);
-    return true;
   }
   function addStuff(it) { S.stuff = S.stuff || []; const e = S.stuff.find((q) => q.id === it.id); if (e) e.n++; else S.stuff.push({ ...it, n: 1 }); }
 
@@ -551,10 +558,8 @@
   /* ---------- deliveries: a delivery partner brings your order; you share the OTP ---------- */
   function handOver(o) {
     o.done = true; o.out = false; const p = PRODUCTS.find((q) => q.id === o.pid); if (!p) return;
-    if (p.food) for (const [k, n] of Object.entries(p.food)) S.pantry[k] = (S.pantry[k] || 0) + n;
-    else if (p.furni) { if (!has(p.id)) S.owned.push(p.id); applyFurniture(curHouse()); }
-    else if (p.phone) S.phone = p.id;
-    else addStuff({ id: p.id, name: p.name, icon: p.icon });
+    if (boxed(p)) { (S.boxes = S.boxes || []).push({ pid: p.id }); notify(`📦 Delivered: ${p.icon} ${p.name}. You're holding the box. Press E to open it.`); return; }
+    giveItem(p);
     notify(`📦 Delivered: ${p.icon} ${p.name}${p.food ? ' (in your fridge)' : p.furni ? (S.home != null ? ' (set up in your house)' : ' (it will be in your house when you buy one)') : p.phone ? ' (your new phone!)' : ' (in 📱 My stuff)'}`);
   }
   // where the parcel goes: your front door, or the LSP Market pickup point if you have no house
@@ -1024,7 +1029,7 @@
   /* ---------- extensions (city buildings, mafia, airport) plug in here ---------- */
   const EXT = []; let KIT = null;
   function makeKit() {
-    return { get E() { return E; }, get S() { return S; }, Y0, OBJ, BUILD, obj, building, adapter, insideB, pushCols, openUi, closeUi, isUi: () => ui, say, notify, toast: (m, t) => toast(m, t), fmt$, save, hud, pay, canPay, receive, txn, cardLeft, addStuff, addNeeds, activity, buyNow, PRODUCTS, ownedP, stopAct, showQR, openPhone, openLaptop, setGps, FOODS, openFridge, openStove, sleepUi, addToCart, checkout, getCart: () => cart, startShift, SET, installed, goodMorning, places: PLACES, absMin, clockTxt, hour, curHouse, wrapA, clamp, T3, goFloor, tower: () => T3, enterCity: () => RP.enter() };
+    return { get E() { return E; }, get S() { return S; }, Y0, OBJ, BUILD, obj, building, adapter, insideB, pushCols, openUi, closeUi, isUi: () => ui, say, notify, toast: (m, t) => toast(m, t), fmt$, save, hud, pay, canPay, receive, txn, cardLeft, addStuff, addNeeds, activity, buyNow, giveItem, has, PRODUCTS, ownedP, stopAct, showQR, openPhone, openLaptop, setGps, FOODS, openFridge, openStove, sleepUi, addToCart, checkout, getCart: () => cart, startShift, SET, installed, goodMorning, places: PLACES, absMin, clockTxt, hour, curHouse, wrapA, clamp, T3, goFloor, tower: () => T3, enterCity: () => RP.enter() };
   }
   /* ---------- the module LSP Drive calls ---------- */
   const RP = (window.LSPDriveRP = {

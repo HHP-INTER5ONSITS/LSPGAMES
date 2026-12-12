@@ -1,0 +1,394 @@
+/* LSP Drive · new places on the island: the LSP Mega Mall (4 floors, 24 stores, cinema and arcade),
+ * LSP High School, Glam Salon (new hairstyles and hair colour) and a street of shops.
+ * Also: things you buy come in a box that you carry in your hands; take it home and press E to open it.
+ *
+ * The outsides are planned with the rest of the island (drive-world.js, through SPECIAL blocks) and
+ * built when you get near; the insides use the room system in drive-city.js.
+ */
+(function () {
+  'use strict';
+  const W = window.LSPDriveWorld; if (!W) return;
+  const TAU = Math.PI * 2;
+  let K = null, E = null, A = null; // kit, drive.js context, drive-city api
+  const SIGNS = []; // signs to put up once the scene exists
+
+  /* ---------------- shops in the street of shops ---------------- */
+  const SHOPS = [
+    { key: 'salon', name: 'Glam Salon & Barber', icon: '💇', c: '#ff4d8b', fac: 3 },
+    { key: 'bakery', name: 'Sweet Crumbs Bakery', icon: '🥐', c: '#c8873a', fac: 5 },
+    { key: 'pharmacy', name: 'CityCare Pharmacy', icon: '💊', c: '#14c79a', fac: 3, cat: 'Beauty & care' },
+    { key: 'officehub', name: 'OfficeHub', icon: '🖨️', c: '#2f6bff', fac: 2, cat: 'Books & office' },
+    { key: 'volt', name: 'Volt Electronics', icon: '🔌', c: '#ffb31a', fac: 4, cat: 'Electronics' },
+    { key: 'boutique', name: 'Trendy Boutique', icon: '👗', c: '#8a5cff', fac: 0, cat: 'Fashion' },
+    { key: 'sportpro', name: 'Sport Pro', icon: '⚽', c: '#d61f30', fac: 1, cat: 'Sports' },
+    { key: 'toybox', name: 'Toy Box', icon: '🧸', c: '#ff8a3d', fac: 5, cat: 'Toys & games' },
+  ];
+  const BAKERY = [['🥐', 'Croissant', 3, { hunger: 14 }], ['🍩', 'Donut', 2, { hunger: 10, fun: 4 }], ['🍰', 'Cake slice', 5, { hunger: 18, fun: 6 }], ['🥖', 'Baguette', 4, { hunger: 22 }], ['🧁', 'Cupcake', 3, { hunger: 8, fun: 6 }], ['☕', 'Coffee', 3, { energy: 12 }], ['🥧', 'Apple pie', 5, { hunger: 20 }], ['🍪', 'Cookies', 2, { fun: 5, hunger: 6 }]];
+
+  /* ---------------- the mega mall's stores ---------------- */
+  const SUSHI = [['🍣', 'Salmon sushi', 9, { hunger: 30 }], ['🍱', 'Bento box', 12, { hunger: 42 }], ['🍜', 'Ramen', 10, { hunger: 38, energy: 4 }], ['🍵', 'Green tea', 3, { energy: 8 }], ['🥟', 'Dumplings', 7, { hunger: 24 }]];
+  const CAFE = [['☕', 'Cappuccino', 4, { energy: 14 }], ['🧇', 'Waffles', 6, { hunger: 22, fun: 4 }], ['🥪', 'Club sandwich', 7, { hunger: 30 }], ['🍹', 'Smoothie', 5, { energy: 10, hunger: 6 }], ['🥞', 'Pancakes', 6, { hunger: 26 }]];
+  const ICE = [['🍦', 'Soft serve', 3, { fun: 8, hunger: 5 }], ['🍨', 'Sundae', 6, { fun: 12, hunger: 10 }], ['🧋', 'Bubble tea', 5, { fun: 6, energy: 8 }], ['🍧', 'Shaved ice', 4, { fun: 8 }]];
+  const MEGA = [
+    [{ n: 'FreshMart', cat: 'Groceries', c: '#14c79a', look: 'shelves' }, { n: 'Pizza Piazza', food: 'pizza', c: '#d61f30', look: 'food' }, { n: 'Sushi Go', menu: SUSHI, c: '#e94b3c', look: 'food' }, { n: 'Burger & Boba', food: 'burger', c: '#ff8a3d', look: 'food' }, { n: 'Café Bloom', menu: CAFE, c: '#6b4a2f', look: 'food' }, { n: 'Home & Living', cat: 'Home', c: '#b5533c', look: 'home' }],
+    [{ n: 'LSP Style', cat: 'Fashion', c: '#6a3fa0', look: 'clothes' }, { n: 'Kick Zone', cat: 'Sports', c: '#2f6bff', look: 'shoes' }, { n: 'Glow Beauty', cat: 'Beauty & care', c: '#ff4d8b', look: 'shelves' }, { n: 'Urban Threads', cat: 'Fashion', c: '#16203d', look: 'clothes' }, { n: 'Go Travel', cat: 'Car & travel', c: '#0f7a52', look: 'shelves' }, { n: 'Little Stars', cat: 'Toys & games', c: '#ffb31a', look: 'shelves' }],
+    [{ n: 'Phone Hub', cat: 'Phones', c: '#2b3350', look: 'phones' }, { n: 'TechWorld', cat: 'Electronics', c: '#0f7a52', look: 'tv' }, { n: 'PrintPoint', cat: 'Books & office', c: '#2f6bff', look: 'shelves' }, { n: 'GameZone', cat: 'Toys & games', c: '#8a5cff', look: 'tv' }, { n: 'Sound Lab', cat: 'Electronics', c: '#d61f30', look: 'phones' }, { n: 'Page & Pen', cat: 'Books & office', c: '#8b5a33', look: 'shelves' }],
+    [{ n: 'LSP Cinema', c: '#16203d', custom: (o) => cinema(o) }, { n: 'Pixel Arcade', c: '#8a5cff', custom: (o) => arcade(o) }, { n: 'Toy Planet', cat: 'Toys & games', c: '#ffb31a', look: 'shelves' }, { n: 'Scoops', menu: ICE, c: '#ff8ab6', look: 'food' }, { n: 'Pet Palace', cat: 'Home', c: '#7cc46a', look: 'home' }, { n: 'Fit Gear', cat: 'Sports', c: '#2f6bff', look: 'shoes' }],
+  ];
+  const MEGA_FLOORS = ['Food court', 'Fashion & beauty', 'Tech & games', 'Cinema & fun'];
+
+  /* ---------------- outsides (built by drive-world.js when you get near) ---------------- */
+  const ens = (name, make) => W.ensureMat(name, make);
+  function regMats(T) {
+    ens('mallWhite', () => new T.MeshStandardMaterial({ color: '#eef0f2', roughness: 0.55 }));
+    ens('gold', () => new T.MeshStandardMaterial({ color: '#d4af37', roughness: 0.25, metalness: 0.85 }));
+    ens('track', () => new T.MeshStandardMaterial({ color: '#b5533c', roughness: 0.95 }));
+    ens('white', () => new T.MeshStandardMaterial({ color: '#f4f4f0', roughness: 0.7 }));
+    ens('bus', () => new T.MeshStandardMaterial({ color: '#ffc21a', roughness: 0.45, metalness: 0.2 }));
+    ens('flag', () => new T.MeshStandardMaterial({ color: '#2f6bff', roughness: 0.8, side: T.DoubleSide }));
+    ens('turf', () => new T.MeshStandardMaterial({ color: '#4f9a44', roughness: 0.95 }));
+  }
+  // the LSP Mega Mall fills a whole block next to downtown
+  W.SPECIAL.set('-1,2', (B) => {
+    B.zone = 'plaza'; B.ground = 'concrete';
+    const x = B.cx, z = B.cz - 3, w = 50, d = 44;
+    B.b.push({ k: 'custom', x, z, w, d, h: 21, col: '#e8eaec', build: mallOutside });
+    B.mega = { x, z, w, d };
+    for (const tx of [-18, -8, 8, 18]) B.t.push([x + tx, z + d / 2 + 5, 0.9, 0]);
+    B.benches = [[x - 13, z + d / 2 + 4.5, 0], [x + 13, z + d / 2 + 4.5, 0]];
+    SIGNS.push(['LSP MEGA MALL', x, 23.5, z + d / 2 + 0.8, 24, 3.4, '#16203d', '#ffd23f'], ['24 stores · Cinema · Arcade · Food court', x, 18.6, z + d / 2 + 1.2, 16, 1.4, '#ffffff', '#16203d']);
+  });
+  function mallOutside(bk, b, B, H) {
+    const { x, z, w, d, h } = b, hw = w / 2, hd = d / 2, fz = z + hd;
+    // a white box with a glass atrium on the front, a gold band and a big canopy over the doors
+    H.box(bk('mallWhite'), x - hw, 0.17, z - hd, x + hw, h, z + hd, 0, null, 1, 0, 0, false, true);
+    H.box(bk('fac6'), x - 12, 0.17, fz - 0.4, x + 12, h - 1, fz + 0.3, 'fac', null, 1, 0, 0, false, true);
+    for (const sx of [-1, 1]) H.box(bk('fac7'), Math.min(x + sx * hw, x + sx * (hw + 0.3)), 4, z - hd + 6, Math.max(x + sx * hw, x + sx * (hw + 0.3)), h - 3, z + hd - 6, 'fac', null, 1, 0, 0, false, true);
+    H.boxC(bk('gold'), x, h - 0.6, z, w + 0.6, 0.8, d + 0.6, 0);
+    H.boxC(bk('gold'), x, 6.2, fz + 3, 26, 0.5, 6, 0); H.boxC(bk('white'), x, 5.7, fz + 3, 25.6, 0.5, 5.6, 0);
+    for (const cx of [-12, -6, 6, 12]) H.cyl(bk('white'), x + cx, 0.17, fz + 5.6, 0.32, 5.6, 14);
+    for (const dx of [-6, -2, 2, 6]) { H.boxC(bk('dark'), x + dx, 0.17, fz + 0.35, 3.2, 3.4, 0.1, 0); H.boxC(bk('shopGlass'), x + dx, 0.4, fz + 0.42, 2.8, 2.9, 0.06, 0); }
+    // coloured store panels along the front
+    const cols = ['awn0', 'awn1', 'awn2', 'awn3', 'awn5', 'awn6'];
+    cols.forEach((c, i) => { const px = i < 3 ? x - hw + 3 + i * 3.4 : x + hw - 3 - (i - 3) * 3.4; H.boxC(bk(c), px, 7, fz + 0.15, 2.4, 10, 0.2, 0); });
+    for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) H.boxC(bk('trim'), x + sx * (hw - 0.15), h, z + sz * (hd - 0.15), sx ? 0.3 : w, 1.1, sz ? 0.3 : d, 0);
+    for (let q = 0; q < 6; q++) H.boxC(bk('roofGear'), x - 15 + (q % 3) * 15, h, z - 8 + Math.floor(q / 3) * 14, 4, 2, 3, 0);
+    // planters along the plaza
+    for (const px of [-20, -14, 14, 20]) H.boxC(bk('trim'), x + px, 0.17, fz + 8, 3, 0.7, 1.4, 0);
+  }
+  // LSP High School: a brick building, a portico, a flag, a sports field and a school bus
+  W.SPECIAL.set('-2,3', (B) => {
+    B.zone = 'plaza'; B.ground = 'concrete';
+    const x = B.cx, z = B.z0 + 15, w = 46, d = 18;
+    B.b.push({ k: 'custom', x, z, w, d, h: 9.3, col: '#8a4b3c', build: schoolOutside });
+    B.b.push({ k: 'custom', x, z: B.z0 + 44, w: 52, d: 24, h: 0.2, col: '#4f9a44', nocol: true, build: fieldOutside });
+    B.cols = [[B.x0 + 3, B.z0 + 30.5, B.x0 + B.S - 3, B.z0 + 31.2], [x + 14 - 1.4, z - d / 2 - 9.5, x + 14 + 1.4, z - d / 2 - 9.5 + 11]];
+    B.school = { x, z, w, d };
+    for (const tx of [-21, 21]) B.t.push([x + tx, z - d / 2 - 3, 0.8, 0]);
+    SIGNS.push(['LSP HIGH SCHOOL', x, 11.4, z - d / 2 - 0.8, 14, 2, '#7a1f1f', '#ffffff']);
+  });
+  function schoolOutside(bk, b, B, H) {
+    const { x, z, w, d, h } = b, hw = w / 2, hd = d / 2, fz = z - hd;
+    H.box(bk('fac0'), x - hw, 0.17, z - hd, x + hw, h, z + hd, 'fac', null, 1, 0, 0, false, true);
+    H.boxC(bk('trim'), x, h - 0.5, z, w + 0.6, 0.6, d + 0.6, 0); H.boxC(bk('roof'), x, h, z, w - 0.3, 0.3, d - 0.3, 0);
+    for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) H.boxC(bk('trim'), x + sx * (hw - 0.15), h, z + sz * (hd - 0.15), sx ? 0.3 : w, 0.9, sz ? 0.3 : d, 0);
+    // portico: steps, four columns and a pediment slab
+    H.boxC(bk('trim'), x, 0.17, fz - 2.5, 12, 0.35, 5, 0); H.boxC(bk('trim'), x, 0.17, fz - 4.6, 12, 0.18, 1.2, 0);
+    for (const cx of [-4.5, -1.5, 1.5, 4.5]) H.cyl(bk('white'), x + cx, 0.52, fz - 4.2, 0.35, 6.3, 12);
+    H.boxC(bk('white'), x, 6.8, fz - 2.6, 12.4, 0.8, 5.4, 0);
+    H.box(bk('door'), x - 1.6, 0.52, fz - 0.12, x + 1.6, 3.4, fz, 0); H.boxC(bk('hframe'), x, 3.4, fz - 0.1, 3.6, 0.25, 0.2, 0);
+    // flagpole
+    H.cyl(bk('white'), x - 9, 0.17, fz - 6, 0.08, 10, 8); H.box(bk('flag'), x - 8.92, 8.4, fz - 6.02, x - 6.9, 9.7, fz - 5.98, 0);
+    // school bus parked out front
+    const bx = x + 14, bz = fz - 9.5;
+    H.box(bk('bus'), bx - 1.25, 0.6, bz, bx + 1.25, 3.2, bz + 11, 0); H.box(bk('hglass'), bx - 1.27, 2.0, bz + 1.2, bx + 1.27, 2.8, bz + 9.6, 0);
+    H.box(bk('hglass'), bx - 1.1, 1.6, bz - 0.02, bx + 1.1, 2.9, bz + 0.02, 0); H.box(bk('dark'), bx - 1.27, 0.4, bz - 0.1, bx + 1.27, 0.9, bz + 11.1, 0);
+    for (const wz of [1.8, 8.6]) for (const sx of [-1, 1]) H.cyl(bk('dark'), bx + sx * 1.28, 0.55, bz + wz, 0.55, 0.01, 10);
+  }
+  function fieldOutside(bk, b, B, H) {
+    const { x, z, w, d } = b;
+    H.flat(bk('track'), x - w / 2, z - d / 2, x + w / 2, z + d / 2, 0.18, 4);
+    H.flat(bk('turf'), x - w / 2 + 3, z - d / 2 + 3, x + w / 2 - 3, z + d / 2 - 3, 0.19, 4);
+    const line = (x0, z0, x1, z1) => H.flat(bk('white'), x0, z0, x1, z1, 0.2, 1);
+    line(x - w / 2 + 3, z - d / 2 + 3, x + w / 2 - 3, z - d / 2 + 3.2); line(x - w / 2 + 3, z + d / 2 - 3.2, x + w / 2 - 3, z + d / 2 - 3); line(x - w / 2 + 3, z - d / 2 + 3, x - w / 2 + 3.2, z + d / 2 - 3); line(x + w / 2 - 3.2, z - d / 2 + 3, x + w / 2 - 3, z + d / 2 - 3); line(x - 0.1, z - d / 2 + 3, x + 0.1, z + d / 2 - 3);
+    for (const sx of [-1, 1]) { const gx = x + sx * (w / 2 - 3.4); H.boxC(bk('white'), gx, 0.2, z - 2.5, 0.12, 2.2, 0.12, 0); H.boxC(bk('white'), gx, 0.2, z + 2.5, 0.12, 2.2, 0.12, 0); H.boxC(bk('white'), gx, 2.3, z, 0.12, 0.12, 5.1, 0); }
+    // a fence between the field and the school
+    for (let fx = B.x0 + 3; fx < B.x0 + B.S - 3; fx += 2.5) H.boxC(bk('dark'), fx, 0.17, B.z0 + 30.8, 0.08, 1.6, 0.08, 0);
+    H.box(bk('dark'), B.x0 + 3, 1.6, B.z0 + 30.76, B.x0 + B.S - 3, 1.68, B.z0 + 30.84, 0);
+  }
+  // the street of shops: four along each side of the block, flats above
+  W.SPECIAL.set('-1,4', (B) => {
+    B.zone = 'plaza'; B.ground = 'lawn';
+    SHOPS.forEach((sh, i) => {
+      const row = i < 4 ? 0 : 1, k = i % 4, s = row === 0 ? -1 : 1, w = 12.4, d = 15;
+      const x = B.x0 + 3 + w / 2 + k * 13, z = row === 0 ? B.z0 + 1 + d / 2 : B.z0 + B.S - 1 - d / 2;
+      B.b.push({ k: 'custom', x, z, w, d, h: 11.6, s, shop: sh, col: '#c9c7c2', build: shopOutside });
+      sh.at = { x, z, w, d, s };
+      SIGNS.push([`${sh.icon} ${sh.name}`, x, 5.2, z + s * (d / 2 + 1.05), 9.5, 1.3, sh.c, '#ffffff']);
+    });
+    for (let k = 0; k < 6; k++) B.t.push([B.x0 + 6 + k * 9.5, B.cz + (k % 2 ? 3 : -3), 0.85, 0]);
+  });
+  function shopOutside(bk, b, B, H) {
+    const { x, z, w, d, h, s } = b, hw = w / 2, hd = d / 2, fz = z + s * hd, BASE = 4.6;
+    // shop window on the street side, solid walls round the back, flats above
+    H.box(bk('fac' + b.shop.fac), x - hw, 0.17, z - hd, x + hw, h, z + hd, 'fac', null, 1, 0, 0, false, true);
+    H.boxC(bk('shopFrame'), x, 0.17, fz + s * 0.06, w + 0.1, BASE + 0.2, 0.3, 0);
+    H.boxC(bk('shopGlass'), x - 2.4, 0.6, fz + s * 0.24, w - 6.4, BASE - 1.5, 0.08, 0);
+    H.boxC(bk('dark'), x + hw - 2.2, 0.17, fz + s * 0.24, 2.4, 3.1, 0.06, 0);
+    H.boxC(bk('shopGlass'), x + hw - 2.2, 0.3, fz + s * 0.27, 2.0, 2.8, 0.04, 0);
+    H.boxC(bk('trim'), x, BASE + 0.2, fz + s * 0.2, w + 0.3, 0.35, 0.5, 0);
+    const awn = 'awn' + (['#d61f30', '#14c79a', '#2f6bff', '#ffb31a', '#16203d', '#6a3fa0', '#2f6b4f'].indexOf(nearestAwn(b.shop.c)));
+    H.box(bk(awn), x - hw + 0.4, BASE - 0.55, Math.min(fz + s * 0.2, fz + s * 1.6), x + hw - 0.4, BASE - 0.4, Math.max(fz + s * 0.2, fz + s * 1.6), 0);
+    H.boxC(bk('roof'), x, h, z, w - 0.3, 0.3, d - 0.3, 0);
+    for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) H.boxC(bk('trim'), x + sx * (hw - 0.15), h, z + sz * (hd - 0.15), sx ? 0.3 : w, 1, sz ? 0.3 : d, 0);
+  }
+  function nearestAwn(c) {
+    const list = ['#d61f30', '#14c79a', '#2f6bff', '#ffb31a', '#16203d', '#6a3fa0', '#2f6b4f'], rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+    const a = rgb(c); let best = list[0], bd = 1e9; for (const l of list) { const b = rgb(l), dd = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2; if (dd < bd) { bd = dd; best = l; } } return best;
+  }
+
+  /* ---------------- insides ---------------- */
+  function cinema(o) {
+    const { sd, vc, len, depth, hw, V2, Y0 } = o, T = E.T, u0 = sd * (hw - depth / 2);
+    // a dark room with a big glowing screen and rows of red seats
+    V2.box(depth - 0.4, 3.8, 0.1, E.M('#0d1020'), u0, Y0 + 1.95, vc - len / 2 + 0.25, A.IN.g, false);
+    const scr = V2.box(depth - 1.4, 2.2, 0.06, E.M('#ffffff', { emissive: '#9fc8ff', emissiveIntensity: 1.1 }), u0, Y0 + 2.2, vc - len / 2 + 0.33, A.IN.g, false);
+    A.IN.cinema = scr;
+    for (let r = 0; r < 3; r++) for (let q = 0; q < 4; q++) { const su = u0 - (depth - 2.2) / 2 + q * ((depth - 2.2) / 3), sv = vc - len / 2 + 2.4 + r * 1.3; V2.box(0.6, 0.45, 0.6, E.M('#a3162a'), su, Y0 + 0.23, sv, A.IN.g, false); V2.box(0.6, 0.6, 0.12, E.M('#a3162a'), su, Y0 + 0.75, sv + 0.28, A.IN.g, false); }
+    A.room({ u: o.front - sd * 1.2, v: vc, r: 1.9, label: () => '🎬 Watch a movie · $12', use: () => movie() });
+  }
+  function movie() {
+    const films = [['🦖', 'Dino Island 3'], ['🚀', 'Space Race'], ['🏎️', 'Fast Lane'], ['👻', 'Spooky Manor'], ['🦸', 'Super Squad']];
+    K.openUi(`<div class="lf-top"><h3>🎬 LSP Cinema · now showing</h3><span class="pill">${K.fmt$(K.S.cash)}</span><button class="x" data-ui="close">✕</button></div><div class="lf-body"><div class="lf-grid">${films.map(([i, n], k) => `<div class="lf-card"><span class="ic">${i}</span><b>${n}</b><button class="btn primary" data-film="${k}">$12 · Watch</button></div>`).join('')}</div><p class="muted" style="margin-top:8px">🍿 Popcorn included.</p></div>`);
+    document.querySelectorAll('#rp-win [data-film]').forEach((b) => (b.onclick = () => { const f = films[+b.dataset.film]; if (!K.pay(12, `🎬 Cinema · ${f[1]}`)) return K.say('You need $12 for a ticket.'); K.closeUi(); K.activity('movie', `Watching ${f[1]} ${f[0]}`, 10, { fun: 3.2, hunger: 0.6 }); }));
+  }
+  function arcade(o) {
+    const { sd, vc, len, depth, hw, V2, Y0 } = o, cols = ['#ff4d8b', '#14c79a', '#2f6bff', '#ffb31a', '#8a5cff', '#ff3b30'];
+    for (let q = 0; q < 6; q++) { const u = sd * (hw - 0.8), v = vc - len / 2 + 1.1 + q * ((len - 2.2) / 5); A.solid(1.0, 0.9, 1.9, '#1b1f2e', u, v); V2.box(0.06, 0.55, 0.62, E.M('#05070c', { emissive: cols[q], emissiveIntensity: 1.1 }), u - sd * 0.53, Y0 + 1.45, v, A.IN.g, false); V2.box(0.5, 0.08, 0.7, E.M(cols[(q + 2) % 6], { emissive: cols[(q + 2) % 6], emissiveIntensity: 0.5 }), u - sd * 0.6, Y0 + 1.0, v, A.IN.g, false); }
+    A.solid(1.6, 1.0, 1.4, '#ffd23f', sd * (hw - depth + 1.4), vc + len / 2 - 1.2);
+    A.room({ u: o.front - sd * 1.2, v: vc, r: 1.9, label: () => '🕹️ Play arcade games · $5', use: () => { if (!K.pay(5, '🕹️ Pixel Arcade')) return K.say('You need $5.'); const sc = Math.floor(200 + Math.random() * 9800); K.activity('arcade', 'Playing arcade games', 8, { fun: 3.5, energy: -0.2 }); setTimeout(() => K.say(`🕹️ High score: ${sc.toLocaleString()}!${sc > 8000 ? ' You won a prize ticket worth $20!' : ''}`, 3500), 8200); if (sc > 8000) setTimeout(() => K.receive(20, '🎟️ Arcade prize'), 8300); } });
+  }
+  function storeLayout(b) {
+    const { hw, hd } = A.IN, V2 = A.IN.V2, Y0 = K.Y0, sh = b.shop, boxes = ['#ff8a3d', '#ffd23f', '#14c79a', '#ff4d8b', '#2f6bff', '#ffffff', '#8a5cff'];
+    // shelves along both side walls, a display table, the till at the back
+    for (const sx of [-1, 1]) { A.solid(0.7, hd * 2 - 5, 2.2, '#e9edf4', sx * (hw - 0.5), -0.8); for (let lv = 0; lv < 3; lv++) for (let q = 0; q < 7; q++) V2.box(0.45, 0.38, 0.38, boxes[(q * 3 + lv + (sx > 0 ? 2 : 0)) % boxes.length], sx * (hw - 0.55), Y0 + 0.45 + lv * 0.7, -hd + 2 + q * ((hd * 2 - 6) / 6), A.IN.g, false); }
+    A.solid(2.4, 1.6, 0.85, '#d9cbb3', 0, 0.6);
+    const cat = sh.cat;
+    if (cat === 'Books & office') for (const px of [-0.7, 0.7]) { V2.box(0.6, 0.28, 0.48, E.M('#e8eaee', { roughness: 0.4 }), px, Y0 + 1.0, 0.6, A.IN.g, false); V2.box(0.42, 0.02, 0.3, E.M('#ffffff'), px, Y0 + 1.16, 0.75, A.IN.g, false); }
+    else if (cat === 'Electronics') for (let q = 0; q < 3; q++) V2.box(1.2, 0.7, 0.05, E.M('#05070c', { emissive: ['#2f6bff', '#14c79a', '#ff8a3d'][q], emissiveIntensity: 0.9 }), -1.6 + q * 1.6, Y0 + 2.3, -hd + 0.2, A.IN.g, false);
+    else if (cat === 'Sports') for (let q = 0; q < 5; q++) V2.cyl(0.18, 0.18, 0.36, ['#ffffff', '#ff8a3d', '#2f6bff', '#ffd23f', '#14c79a'][q], -0.8 + q * 0.4, Y0 + 1.05, 0.6, A.IN.g, 12);
+    else if (cat === 'Fashion') for (const px of [-1.2, 1.2]) { V2.box(0.06, 0.06, 1.4, E.M('#c9ced6', { metalness: 0.8 }), px, Y0 + 1.7, -2.6, A.IN.g, false); for (let q = 0; q < 5; q++) V2.box(0.5, 0.85, 0.1, boxes[q], px, Y0 + 1.2, -3.2 + q * 0.3, A.IN.g, false); }
+    else for (let q = 0; q < 6; q++) V2.box(0.36, 0.36, 0.36, boxes[q], -0.9 + (q % 3) * 0.9, Y0 + 1.06 + Math.floor(q / 3) * 0.38, 0.4 + (q % 2) * 0.3, A.IN.g, false);
+    A.solid(3, 0.8, 1.0, sh.c, 0, -hd + 2.2); A.npc(sh.c, 0, -hd + 1.3, 0);
+    A.npc(['#2f6bff', '#ff4d8b', '#14c79a'][Math.floor(Math.random() * 3)], -1.6, 2.6, Math.random() * 6).userData.wander = true;
+    A.room({ u: 0, v: -hd + 3.3, r: 2, label: () => (cat ? `🛍️ Shop at ${sh.name}` : `${sh.icon} Order at ${sh.name}`), use: () => (cat ? A.openStore({ n: sh.name, cat }) : A.menu(`${sh.icon} ${sh.name}`, BAKERY)) });
+    if (!cat) { // the bakery's glass counter with cakes
+      for (let q = 0; q < 4; q++) V2.cyl(0.25, 0.25, 0.25, ['#f4d7b4', '#7a4a2a', '#ff9fb8', '#fff2c8'][q], -1.2 + q * 0.8, Y0 + 1.2, -hd + 2.2, A.IN.g, 14);
+    }
+  }
+  function salonLayout(b) {
+    const { hw, hd } = A.IN, V2 = A.IN.V2, Y0 = K.Y0;
+    // three styling chairs with mirrors on the left, two wash basins at the back, reception by the door
+    for (let q = 0; q < 3; q++) {
+      const v = -hd + 2.2 + q * 2.6, u = -hw + 0.4;
+      V2.box(0.05, 1.3, 1.0, E.M('#cfe9f7', { roughness: 0.02, metalness: 0.9, emissive: '#6f8fa8', emissiveIntensity: 0.25 }), u, Y0 + 1.6, v, A.IN.g, false);
+      V2.box(0.5, 0.06, 1.2, E.M('#f2efe9', { roughness: 0.2 }), u + 0.3, Y0 + 0.95, v, A.IN.g, false);
+      A.solid(0.7, 0.7, 0.5, '#16181f', u + 1.5, v); V2.box(0.15, 0.7, 0.7, E.M('#16181f'), u + 1.85, Y0 + 0.85, v, A.IN.g, false);
+      A.npc('#ff4d8b', u + 2.2, v + 0.7, -Math.PI / 2);
+      A.room({ u: u + 2.4, v, r: 1.3, label: () => '💇 Get a new hairstyle', use: openSalon });
+    }
+    for (const u of [1.6, 3.6]) { A.solid(1.0, 0.6, 1.0, '#e9edf4', u, -hd + 0.6); A.solid(0.7, 1.2, 0.5, '#16181f', u, -hd + 1.6); }
+    A.room({ u: 2.6, v: -hd + 2.6, r: 1.4, label: () => '🧴 Hair wash & head massage · $8', use: () => { if (!K.pay(8, '🧴 Glam Salon · hair wash')) return K.say('You need $8.'); K.activity('wash', 'Relaxing hair wash', 6, { hygiene: 6, fun: 1.5, energy: 1 }); } });
+    A.solid(2.2, 0.8, 1.0, '#ff4d8b', 2.6, hd - 3.2); A.npc('#ffffff', 2.6, hd - 4, 0);
+    A.room({ u: 2.6, v: hd - 2.3, r: 1.4, label: () => '💅 Manicure · $12', use: () => { if (!K.pay(12, '💅 Glam Salon · manicure')) return K.say('You need $12.'); K.activity('nails', 'Getting your nails done', 6, { fun: 2.2, hygiene: 1.5 }); } });
+    A.solid(1.8, 0.7, 0.45, '#8a5cff', 3.8, 0.8); A.plant(hw - 0.6, hd - 1.2); A.plant(-hw + 0.7, hd - 1.2);
+    for (let q = 0; q < 8; q++) V2.box(0.16, 0.3, 0.16, ['#ff4d8b', '#ffffff', '#8a5cff', '#14c79a'][q % 4], hw - 0.3, Y0 + 1.2 + Math.floor(q / 4) * 0.5, -1 + (q % 4) * 0.35, A.IN.g, false);
+  }
+  function schoolLayout(b, f) {
+    const { hw, hd } = A.IN, V2 = A.IN.V2, Y0 = K.Y0;
+    A.elevator(b, f, -hw + 2.5, -hd + 0.3);
+    const wall = (u, v, w, d) => A.solid(w, d, 3.6, '#f1e7d4', u, v);
+    const desks = (u0, v0, n, m) => { for (let r = 0; r < m; r++) for (let q = 0; q < n; q++) { const u = u0 + q * 1.5, v = v0 + r * 1.5; A.solid(0.9, 0.6, 0.75, '#c8a26a', u, v); V2.box(0.45, 0.45, 0.45, E.M('#2f6bff'), u, Y0 + 0.23, v + 0.55, A.IN.g, false); } };
+    const board = (u, v, txt) => { V2.box(3.4, 1.4, 0.06, E.M('#1f4a33', { roughness: 0.9 }), u, Y0 + 1.8, v, A.IN.g, false); const s = E.textSprite(txt, '#1f4a33', '#ffffff', 3, 0.5); s.position.set(u, Y0 + 1.85, v + 0.05); A.IN.g.add(s); };
+    const S = K.S.school || (K.S.school = { classes: 0, grad: false });
+    const take = (subj, icon) => () => {
+      if (S.grad && subj !== 'Free study') return K.say('🎓 You already graduated! You can still come for free study.');
+      K.activity('class', `${icon} In ${subj} class`, 10, { fun: 0.8, energy: -0.4 });
+      setTimeout(() => { S.classes++; K.save(); if (!S.grad && S.classes >= 6) { S.grad = true; K.save(); K.notify('🎓 You graduated from LSP High School! A $300 scholarship has been paid to you.'); K.receive(300, '🎓 Scholarship'); } else if (!S.grad) K.say(`📚 Class done! ${S.classes}/6 classes to graduate.`, 3000); }, 10200);
+    };
+    if (f === 0) {
+      // lobby with reception and lockers, two classrooms down the sides
+      A.solid(4, 1, 1.1, '#7a1f1f', 0, hd - 4.5); A.npc('#7a1f1f', 0, hd - 5.3, 0);
+      for (let q = 0; q < 10; q++) V2.box(0.55, 1.9, 0.5, E.M(['#2f6bff', '#d61f30'][q % 2], { metalness: 0.3, roughness: 0.5 }), -5 + q * 0.6 + (q >= 5 ? 4.6 : 0), Y0 + 0.95, hd - 0.45, A.IN.g, false);
+      wall(-hw / 2 - 0.5, -1.2, 0.2, hd * 2 - 6); wall(hw / 2 + 0.5, -1.2, 0.2, hd * 2 - 6);
+      board(-hw + 4.5, -hd + 0.15, 'MATHS  2 + 2 = 4'); desks(-hw + 2.2, -hd + 2.5, 4, 2); A.npc('#5a6472', -hw + 4.5, -hd + 1.0, 0);
+      board(hw - 4.5, -hd + 0.15, 'SCIENCE  H₂O = water'); desks(hw - 6.8, -hd + 2.5, 4, 2); A.npc('#0f7a52', hw - 4.5, -hd + 1.0, 0);
+      A.room({ u: -hw + 4.5, v: -hd + 6, r: 2, label: () => `📐 Take a Maths class${S.grad ? '' : ` (${S.classes}/6)`}`, use: take('Maths', '📐') });
+      A.room({ u: hw - 4.5, v: -hd + 6, r: 2, label: () => `🔬 Take a Science class${S.grad ? '' : ` (${S.classes}/6)`}`, use: take('Science', '🔬') });
+      A.room({ u: 0, v: hd - 3.2, r: 1.6, label: () => '🍎 School cafeteria', use: () => A.menu('🍎 Cafeteria', [['🍕', 'Pizza slice', 3, { hunger: 22 }], ['🥪', 'Sandwich', 3, { hunger: 20 }], ['🍎', 'Apple', 1, { hunger: 8 }], ['🥛', 'Milk', 1, { energy: 6 }]]) });
+      for (let q = 0; q < 4; q++) A.npc(['#2f6bff', '#ff4d8b', '#14c79a', '#ffb31a'][q], -hw + 2.2 + q * 1.5, -hd + 3.0, Math.PI);
+    } else {
+      // library, art room and computer lab
+      for (let q = 0; q < 4; q++) { A.solid(3.2, 0.6, 2.2, '#8b5a33', -hw + 3.5 + (q % 2) * 4, -hd + 1 + Math.floor(q / 2) * 3.4); for (let k = 0; k < 10; k++) V2.box(0.2, 0.35, 0.3, ['#d61f30', '#2f6bff', '#14c79a', '#ffb31a'][k % 4], -hw + 2.1 + (q % 2) * 4 + k * 0.3, Y0 + 1.2 + (k % 2) * 0.6, -hd + 1.35 + Math.floor(q / 2) * 3.4, A.IN.g, false); }
+      A.room({ u: -hw + 5.5, v: -hd + 6, r: 2, label: () => '📖 Read in the library', use: take('Free study', '📖') });
+      board(hw - 4.5, -hd + 0.15, 'ART  draw what you see'); desks(hw - 6.8, -hd + 2.5, 4, 2);
+      A.room({ u: hw - 4.5, v: -hd + 6, r: 2, label: () => `🎨 Take an Art class${S.grad ? '' : ` (${S.classes}/6)`}`, use: take('Art', '🎨') });
+      for (let q = 0; q < 5; q++) { A.solid(1.2, 0.7, 0.75, '#e9edf4', -3 + q * 1.5, hd - 3); V2.box(0.6, 0.4, 0.05, E.M('#05070c', { emissive: '#4f6bd8', emissiveIntensity: 0.9 }), -3 + q * 1.5, Y0 + 1.0, hd - 3.2, A.IN.g, false); }
+      A.room({ u: 0, v: hd - 4.6, r: 2, label: () => `💻 Take a Coding class${S.grad ? '' : ` (${S.classes}/6)`}`, use: take('Coding', '💻') });
+    }
+    A.plant(hw - 0.8, hd - 0.8); A.plant(-hw + 0.8, hd - 0.8);
+  }
+
+  /* ---------------- hairstyles ---------------- */
+  const STYLES = [['short', 'Classic short', 15], ['buzz', 'Buzz cut', 10], ['long', 'Long hair', 30], ['pony', 'Ponytail', 25], ['bun', 'Top bun', 25], ['afro', 'Afro', 35], ['mohawk', 'Mohawk', 30], ['spiky', 'Spiky', 20], ['curly', 'Curly', 30], ['bald', 'Shaved', 10]];
+  const COLORS = [['#1b1210', 'Black'], ['#3a2416', 'Dark brown'], ['#6b4a2f', 'Brown'], ['#c8a26a', 'Blonde'], ['#e8d9b0', 'Platinum'], ['#a8432a', 'Ginger'], ['#d61f30', 'Red'], ['#2f6bff', 'Blue'], ['#ff4d8b', 'Pink'], ['#8a5cff', 'Purple'], ['#14c79a', 'Mint'], ['#9aa0a8', 'Silver']];
+  function look() { return K.S.look || null; }
+  function applyLook(m, L) {
+    const hair = m && m.userData.hair; if (!hair || !L) return;
+    const T = E.T, key = L.style + L.color; if (m.userData.lookKey === key) return; m.userData.lookKey = key;
+    if (!hair.userData.own) { hair.material = new T.MeshStandardMaterial({ color: L.color, roughness: 0.85 }); hair.userData.own = true; }
+    hair.material.color.set(L.color);
+    for (const c of hair.children.slice()) { hair.remove(c); c.geometry.dispose(); }
+    hair.visible = L.style !== 'bald'; hair.scale.set(1, 1, 1); hair.position.y = 1.79;
+    const add = (geo, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0) => { const p = new T.Mesh(geo, hair.material); p.position.set(x, y, z); p.scale.set(sx, sy, sz); p.rotation.x = rx; p.castShadow = true; hair.add(p); return p; };
+    switch (L.style) {
+      case 'buzz': hair.scale.set(0.99, 0.82, 0.99); hair.position.y = 1.775; break;
+      case 'long': add(new T.BoxGeometry(0.4, 0.42, 0.12), 0, -0.18, -0.15); add(new T.BoxGeometry(0.08, 0.34, 0.2), -0.19, -0.14, -0.04); add(new T.BoxGeometry(0.08, 0.34, 0.2), 0.19, -0.14, -0.04); break;
+      case 'pony': add(new T.CylinderGeometry(0.05, 0.035, 0.32, 8), 0, -0.1, -0.24, 1, 1, 1, 0.5); add(new T.SphereGeometry(0.05, 8, 6), 0, 0.04, -0.21); break;
+      case 'bun': add(new T.SphereGeometry(0.1, 12, 8), 0, 0.17, -0.06); break;
+      case 'afro': { const g = new T.IcosahedronGeometry(0.27, 2), q = g.attributes.position; for (let k = 0; k < q.count; k++) { const f = 1 + (Math.sin(q.getX(k) * 61) * Math.sin(q.getY(k) * 53) * Math.sin(q.getZ(k) * 47)) * 0.07; q.setXYZ(k, q.getX(k) * f, q.getY(k) * f, q.getZ(k) * f); } g.computeVertexNormals(); add(g, 0, 0.13, -0.09); break; }
+      case 'mohawk': hair.scale.set(0.98, 0.7, 0.98); add(new T.BoxGeometry(0.06, 0.16, 0.34), 0, 0.17, -0.02); break;
+      case 'spiky': for (let k = 0; k < 7; k++) { const a = (k / 7) * TAU; add(new T.ConeGeometry(0.045, 0.14, 6), Math.cos(a) * 0.1, 0.15, Math.sin(a) * 0.1 - 0.02); } add(new T.ConeGeometry(0.05, 0.16, 6), 0, 0.2, 0); break;
+      case 'curly': for (let k = 0; k < 10; k++) { const a = (k / 10) * TAU; add(new T.SphereGeometry(0.075, 8, 6), Math.cos(a) * 0.17, 0.05 + (k % 2) * 0.05, Math.sin(a) * 0.17 - 0.02); } add(new T.SphereGeometry(0.1, 8, 6), 0, 0.15, 0); break;
+      default: break;
+    }
+  }
+  function openSalon() {
+    const cur = look() || { style: 'short', color: '#2b1b12' }, pick = { style: cur.style, color: cur.color };
+    const F = E.getF();
+    const draw = () => {
+      const st = STYLES.find((s) => s[0] === pick.style), price = (pick.style !== cur.style ? st[2] : 0) + (pick.color !== cur.color ? 10 : 0);
+      K.openUi(`<div class="lf-top"><h3>💇 Glam Salon & Barber</h3><span class="pill">${K.fmt$(K.S.cash)}</span><button class="x" data-ui="close" data-sx="1">✕</button></div><div class="lf-body" style="max-width:520px">
+        <p class="muted" style="margin:0 0 8px">Pick a style and a colour. You can see it on yourself right away.</p>
+        <b>Hairstyle</b><div class="rp-cats" style="flex-wrap:wrap;margin:6px 0 12px">${STYLES.map(([id, n, p]) => `<button data-hs="${id}" class="${pick.style === id ? 'on' : ''}">${n} · $${p}</button>`).join('')}</div>
+        <b>Colour</b> <span class="muted">(+$10)</span><div style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px">${COLORS.map(([c, n]) => `<button data-hc="${c}" title="${n}" style="width:34px;height:34px;border-radius:50%;border:3px solid ${pick.color === c ? '#16203d' : '#fff'};background:${c};box-shadow:0 1px 4px #0003;cursor:pointer"></button>`).join('')}</div>
+        <button class="btn gold" data-book="1" ${price === 0 ? 'disabled' : ''}>${price === 0 ? 'That is your current look' : `Get this look · $${price}`}</button></div>`);
+      applyLook(F.m, pick);
+      document.querySelectorAll('#rp-win [data-hs]').forEach((b) => (b.onclick = () => { pick.style = b.dataset.hs; draw(); }));
+      document.querySelectorAll('#rp-win [data-hc]').forEach((b) => (b.onclick = () => { pick.color = b.dataset.hc; draw(); }));
+      const x = document.querySelector('#rp-win [data-sx]'); if (x) x.addEventListener('click', () => applyLook(F.m, look() || cur));
+      document.querySelector('#rp-win [data-book]').onclick = () => {
+        if (!K.pay(price, `💇 Glam Salon · ${st[1]}`)) { K.say(`You need $${price}.`); return; }
+        K.closeUi(); K.S.look = { style: pick.style, color: pick.color }; K.save();
+        K.activity('hair', '💇 Getting your new look', 5, { fun: 2, hygiene: 2 });
+        setTimeout(() => K.notify(`💇 Looking great! New hairstyle: ${st[1]}.`), 5100);
+      };
+    };
+    draw();
+  }
+
+  /* ---------------- boxes: carry them home, press E, open them ---------------- */
+  const BOX = { held: null, obj: null, open: [], decor: [] };
+  function boxMesh(T, s = 1) {
+    const g = new T.Group(), card = E.M('#b88a55', { roughness: 0.9 }), tape = E.M('#d9c49a', { roughness: 0.6 });
+    const body = new T.Mesh(new T.BoxGeometry(0.62 * s, 0.46 * s, 0.5 * s), card); body.position.y = 0.23 * s; body.castShadow = true; g.add(body);
+    const t1 = new T.Mesh(new T.BoxGeometry(0.64 * s, 0.02, 0.12 * s), tape); t1.position.y = 0.465 * s; g.add(t1);
+    const lab = new T.Mesh(new T.BoxGeometry(0.18 * s, 0.12 * s, 0.01), E.M('#ffffff')); lab.position.set(0.12 * s, 0.25 * s, 0.252 * s); g.add(lab);
+    g.userData.body = body; return g;
+  }
+  // a small 3D model of the thing in the box
+  function itemModel(p) {
+    const T = E.T, g = new T.Group(), id = p.id, n = p.name.toLowerCase(), b = (w, h, d, c, x, y, z, o) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), typeof c === 'string' ? E.M(c, o) : c); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+    const cy = (r1, r2, h, c, x, y, z, seg = 16) => { const m = new T.Mesh(new T.CylinderGeometry(r1, r2, h, seg), E.M(c)); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+    if (/print/.test(n)) { b(0.5, 0.22, 0.4, '#e9ebef', 0, 0.11, 0, { roughness: 0.4 }); b(0.44, 0.04, 0.12, '#2b2f36', 0, 0.21, 0.08); b(0.34, 0.01, 0.26, '#ffffff', 0, 0.25, -0.12); b(0.1, 0.03, 0.06, '#14c79a', 0.17, 0.225, 0.15, { emissive: '#14c79a', emissiveIntensity: 0.8 }); b(0.36, 0.06, 0.1, '#cfd3da', 0, 0.06, 0.24); }
+    else if (id === 'pc' || /laptop/.test(n)) { b(0.42, 0.02, 0.3, '#b9bec7', 0, 0.02, 0, { metalness: 0.7, roughness: 0.3 }); const s = b(0.42, 0.28, 0.015, '#b9bec7', 0, 0.16, -0.15, { metalness: 0.7, roughness: 0.3 }); s.rotation.x = -0.25; const sc = b(0.38, 0.24, 0.005, '#0b0f1c', 0, 0.16, -0.14, { emissive: '#4f6bd8', emissiveIntensity: 0.9 }); sc.rotation.x = -0.25; }
+    else if (/tv/.test(n)) { b(1.3, 0.76, 0.05, '#0b0d12', 0, 0.62, 0, { emissive: '#2f6bff', emissiveIntensity: 0.6 }); b(0.4, 0.04, 0.22, '#2b2f36', 0, 0.02, 0); b(0.06, 0.22, 0.04, '#2b2f36', 0, 0.14, 0); }
+    else if (/console/.test(n)) { b(0.36, 0.08, 0.28, '#16181f', 0, 0.04, 0); b(0.16, 0.04, 0.09, '#2b2f36', 0.3, 0.02, 0.1); }
+    else if (/head|buds/.test(n)) { const t = new T.Mesh(new T.TorusGeometry(0.12, 0.018, 8, 20, Math.PI), E.M('#16181f')); t.position.y = 0.16; g.add(t); cy(0.06, 0.06, 0.04, '#16181f', -0.12, 0.05, 0).rotation.z = Math.PI / 2; cy(0.06, 0.06, 0.04, '#16181f', 0.12, 0.05, 0).rotation.z = Math.PI / 2; }
+    else if (/speaker/.test(n)) cy(0.09, 0.09, 0.26, '#2b3350', 0, 0.13, 0);
+    else if (/drone/.test(n)) { b(0.16, 0.05, 0.16, '#e9ebef', 0, 0.06, 0); for (const [x, z] of [[-0.14, -0.14], [0.14, -0.14], [-0.14, 0.14], [0.14, 0.14]]) { b(0.16, 0.015, 0.02, '#2b2f36', x / 2, 0.06, z / 2).rotation.y = Math.atan2(x, z) + Math.PI / 2; cy(0.06, 0.06, 0.005, '#9aa0a8', x, 0.08, z); } }
+    else if (/chair/.test(n)) { b(0.48, 0.08, 0.46, '#16181f', 0, 0.48, 0); b(0.46, 0.5, 0.06, '#16181f', 0, 0.8, -0.2); cy(0.03, 0.03, 0.4, '#9aa0a8', 0, 0.24, 0); b(0.5, 0.03, 0.05, '#2b2f36', 0, 0.03, 0); b(0.05, 0.03, 0.5, '#2b2f36', 0, 0.03, 0); }
+    else if (/lamp/.test(n)) { cy(0.08, 0.1, 0.02, '#2b2f36', 0, 0.01, 0); cy(0.012, 0.012, 0.36, '#2b2f36', 0, 0.19, 0); const sh = cy(0.04, 0.09, 0.1, '#ffd23f', 0.04, 0.38, 0); sh.rotation.z = -0.5; }
+    else if (/watch|tablet|camera|phone|calc/.test(n)) b(0.16, 0.03, 0.22, '#16181f', 0, 0.015, 0, { roughness: 0.2 });
+    else if (/ball|football|basket/.test(n)) { const s = new T.Mesh(new T.SphereGeometry(0.11, 16, 12), E.M('#ff8a3d')); s.position.y = 0.11; g.add(s); }
+    else if (/book|novel|comic|note/.test(n)) b(0.16, 0.04, 0.22, ['#d61f30', '#2f6bff', '#14c79a', '#ffb31a'][id.length % 4], 0, 0.02, 0);
+    else { b(0.3, 0.3, 0.3, '#ffffff', 0, 0.15, 0, { roughness: 0.5 }); const s = E.textSprite(p.icon, 'rgba(0,0,0,0)', '#000', 0.4, 0.4); s.position.y = 0.55; g.add(s); }
+    return g;
+  }
+  const atHome = () => { const S = K.S, F = E.getF(); if (S.home == null) return true; const h = K.curHouse(); return h && K.insideB(h, F.x, F.z); };
+  function boxTick(dt) {
+    const S = K.S, F = E.getF(); if (!F || !F.m) return;
+    const n = (S.boxes || []).length, foot = E.G.mode === 'foot';
+    if (n && !BOX.held) { BOX.held = new E.T.Group(); F.m.add(BOX.held); }
+    if (BOX.held) {
+      const want = foot ? Math.min(3, n) : 0;
+      while (BOX.held.children.length < want) { const m = boxMesh(E.T, 1); m.position.set(0, BOX.held.children.length * 0.47, 0); BOX.held.add(m); }
+      while (BOX.held.children.length > want) BOX.held.remove(BOX.held.children[BOX.held.children.length - 1]);
+      BOX.held.position.set(0, 0.98, 0.42); BOX.held.visible = want > 0;
+    }
+    if (!BOX.obj) BOX.obj = K.obj({ x: 0, z: 0, r: 2.2, when: () => (K.S.boxes || []).length > 0 && E.G.mode === 'foot' && atHome() && !BOX.busy, label: () => { const p = K.PRODUCTS.find((q) => q.id === K.S.boxes[0].pid); return `📦 Open the box: ${p ? p.icon + ' ' + p.name : 'parcel'}${K.S.boxes.length > 1 ? ` (+${K.S.boxes.length - 1} more)` : ''}`; }, use: openBox }, 0, 0);
+    BOX.obj.x = F.x; BOX.obj.z = F.z;
+    // the open animation: flaps fold back, the thing rises out of the box and turns
+    for (let i = BOX.open.length - 1; i >= 0; i--) {
+      const o = BOX.open[i]; o.t += dt; const t = o.t;
+      o.flaps.forEach((f, k) => (f.rotation[k < 2 ? 'x' : 'z'] = [1, -1, -1, 1][k] * Math.min(1, t * 2.2) * 2.1));
+      o.item.position.y = 0.05 + Math.min(1, Math.max(0, (t - 0.4) / 0.8)) * 0.55; o.item.rotation.y += dt * 2.4;
+      if (t > 0.5 && !o.puffed) { o.puffed = true; for (let k = 0; k < 14; k++) E.puff(o.g.position.x, 0.8, o.g.position.z, ['#ffd23f', '#ff4d8b', '#14c79a', '#2f6bff'][k % 4], 0.25, 0.9, (Math.random() - 0.5) * 3, 2 + Math.random() * 2, (Math.random() - 0.5) * 3, 0.2, 1); }
+      if (t > 2.6) { // the box goes, the thing stays on the floor
+        o.g.remove(o.boxG); o.item.position.y = o.p.furni ? 0.05 : 0.17; o.item.rotation.y = o.h;
+        BOX.open.splice(i, 1);
+        if (o.p.furni) { E.scene.remove(o.g); } else { K.S.decor = K.S.decor || []; K.S.decor.push({ pid: o.p.id, x: o.g.position.x, z: o.g.position.z, h: o.h }); if (K.S.decor.length > 30) K.S.decor.shift(); K.save(); BOX.decor.push(o.g); }
+        BOX.busy = false;
+      }
+    }
+  }
+  function openBox() {
+    const S = K.S, F = E.getF(), it = (S.boxes || []).shift(); if (!it) return; const p = K.PRODUCTS.find((q) => q.id === it.pid); if (!p) return;
+    BOX.busy = true;
+    const T = E.T, g = new T.Group(), x = F.x + Math.sin(F.h) * 1.3, z = F.z + Math.cos(F.h) * 1.3; g.position.set(x, 0.17, z); E.scene.add(g);
+    const boxG = boxMesh(T, 1.15); g.add(boxG); boxG.userData.body.material = E.M('#b88a55', { roughness: 0.9 });
+    // four flaps hinged on the top edges
+    const flaps = []; const fm = E.M('#a87a48', { roughness: 0.9 });
+    for (const [px, pz, w, d] of [[0, 0.2875, 0.713, 0.28], [0, -0.2875, 0.713, 0.28], [0.3565, 0, 0.28, 0.575], [-0.3565, 0, 0.28, 0.575]]) {
+      const pivot = new T.Group(); pivot.position.set(px, 0.53, pz); boxG.add(pivot);
+      const f = new T.Mesh(new T.BoxGeometry(w, 0.01, d), fm); f.position.set(px ? -Math.sign(px) * w / 2 : 0, 0, pz ? -Math.sign(pz) * d / 2 : 0); pivot.add(f); flaps.push(pivot);
+    }
+    const item = itemModel(p); item.position.y = 0.05; g.add(item);
+    const h = F.h + Math.PI; BOX.open.push({ g, boxG, flaps, item, p, t: 0, h });
+    K.giveItem(p); K.save(); K.hud();
+    E.sfx && E.sfx('pop');
+    K.say(`📦 You opened it: ${p.icon} ${p.name}!${p.furni ? (S.home != null ? ' It is set up in your house now.' : '') : ' It is in 📱 My stuff, and on the floor here.'}`, 3500);
+  }
+  function showDecor() {
+    for (const g of BOX.decor) E.scene.remove(g); BOX.decor = [];
+    for (const d of K.S.decor || []) { const p = K.PRODUCTS.find((q) => q.id === d.pid); if (!p) continue; const g = new E.T.Group(); g.position.set(d.x, 0.17, d.z); const m = itemModel(p); m.position.y = 0.17 - 0.17; m.rotation.y = d.h; g.add(m); E.scene.add(g); BOX.decor.push(g); }
+  }
+
+  /* ---------------- plug in ---------------- */
+  const PLACES = {
+    build(kit) {
+      K = kit; E = kit.E; A = window.LSPDriveCity && LSPDriveCity.api; if (!A) return;
+      const T = E.T; regMats(T);
+      A.addType('megamall', { name: 'LSP Mega Mall', icon: '🛍️', wall: '#f7f4ee', floor: '#ece7de', trim: '#d4af37' }, (b, f) => A.LAYOUT.mall(b, f));
+      A.addType('school', { name: 'LSP High School', icon: '🏫', wall: '#f1e7d4', floor: '#c8a26a', trim: '#7a1f1f' }, schoolLayout);
+      A.addType('salon', { name: 'Glam Salon & Barber', icon: '💇', wall: '#fff0f5', floor: '#e9e4f5', trim: '#ff4d8b' }, salonLayout);
+      for (const sh of SHOPS) if (sh.key !== 'salon') A.addType(sh.key, { name: sh.name, icon: sh.icon, wall: '#f6f7fa', floor: '#e3e6ec', trim: sh.c }, storeLayout);
+      // the buildings: where their doors are and how big the rooms are
+      const mb = W.blocks.get('-1,2'), sb = W.blocks.get('-2,3'), rb = W.blocks.get('-1,4');
+      if (mb && mb.mega) { const m = mb.mega; A.addPlace({ id: 'mega', type: 'megamall', name: 'LSP Mega Mall', x: m.x, z: m.z, w: m.w, d: m.d, h: 21, s: 1, floors: 4, stores: MEGA, floorNames: MEGA_FLOORS, dirText: 'LSP MEGA MALL · G: Food court · 1: Fashion & beauty · 2: Tech & games · 3: Cinema & fun' }); }
+      if (sb && sb.school) { const m = sb.school; A.addPlace({ id: 'school', type: 'school', x: m.x, z: m.z, w: m.w, d: m.d, h: 9.3, s: -1, floors: 2, floorNames: ['Ground floor', 'First floor'] }); }
+      if (rb) for (const sh of SHOPS) if (sh.at) { const a = sh.at; A.addPlace({ id: 'shop-' + sh.key, type: sh.key, name: sh.name, shop: sh, x: a.x, z: a.z, w: a.w, d: a.d, h: 11.6, s: a.s, floors: 1, doorX: a.x + a.w / 2 - 2.2 }); }
+      for (const [txt, x, y, z, w, h, bg, fg] of SIGNS) { const s = E.textSprite(txt, bg, fg, w, h); s.position.set(x, y, z); E.scene.add(s); }
+      showDecor();
+    },
+    tick(dt) { if (!K || !A) return; try { boxTick(dt); } catch (e) { console.error('boxes', e); } },
+    frame() {
+      if (!K) return; const F = E.getF();
+      if (F && F.m) { const L = look(); if (L) applyLook(F.m, L); }
+      if (F && F.m && BOX.held && BOX.held.visible) { const u = F.m.userData; if (u.arms) { u.arms[0].rotation.x = -1.15; u.arms[1].rotation.x = -1.15; } }
+      if (A && A.IN.cinema && A.IN.b) { const t = performance.now() / 700; A.IN.cinema.material.emissive.setHSL((t * 0.05) % 1, 0.5, 0.55 + Math.sin(t * 3) * 0.08); }
+    },
+  };
+  const hook = () => (window.LSPDriveRP && window.LSPDriveCity ? window.LSPDriveRP.ext(PLACES) : setTimeout(hook, 50)); hook();
+  window.LSPDrivePlaces = { BOX, openBox, applyLook, openSalon: () => openSalon(), SHOPS, MEGA, _kit: () => K };
+})();

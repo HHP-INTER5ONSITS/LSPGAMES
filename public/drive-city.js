@@ -197,7 +197,7 @@
     else { const [x, z] = w2(0, hd - 2.2); F.x = x; F.z = z; F.h = b.s > 0 ? Math.PI : 0; }
     F.vx = F.vz = 0;
     L.sfx && L.sfx('door');
-    K.say(`${t.icon} ${b.type === 'viper' ? `Red Vipers Tower · ${floor === VT_FLOORS ? 'Roof' : FLOOR_TXT(floor)}` : `${t.name} · ${FLOOR_TXT(floor)}`}`, 1800);
+    K.say(`${t.icon} ${b.type === 'viper' ? `Red Vipers Tower · ${floor === VT_FLOORS ? 'Roof' : FLOOR_TXT(floor)}` : `${b.name || t.name} · ${b.floorNames ? b.floorNames[floor] : FLOOR_TXT(floor)}`}`, 1800);
   }
   function clearRoom() {
     if (!IN.g) return;
@@ -228,7 +228,7 @@
   }
   function pickFloor(b, cur) {
     const lock = (n) => b.type === 'mafia' && n === 2 && rankOf(M().xp) < 5;
-    K.openUi(`<div class="lf-top"><h3>🛗 ${TYPES[b.type].name}</h3><button class="x" data-ui="close">✕</button></div><div class="lf-body"><div class="rp-floors">${Array.from({ length: b.floors }, (_, n) => `<button data-fl="${n}" ${n === cur || lock(n) ? 'disabled' : ''} class="${n === cur ? 'mine' : ''}">${b.type === 'mall' ? MALL_FLOORS[n] : n === 0 ? 'Lobby' : b.type === 'mafia' ? ['', 'Ops', 'CEO 🔒'][n].replace(' 🔒', lock(n) ? ' 🔒' : '') : n}</button>`).join('')}</div></div>`);
+    K.openUi(`<div class="lf-top"><h3>🛗 ${TYPES[b.type].name}</h3><button class="x" data-ui="close">✕</button></div><div class="lf-body"><div class="rp-floors">${Array.from({ length: b.floors }, (_, n) => `<button data-fl="${n}" ${n === cur || lock(n) ? 'disabled' : ''} class="${n === cur ? 'mine' : ''}">${b.floorNames ? b.floorNames[n] : b.type === 'mall' ? MALL_FLOORS[n] : n === 0 ? 'Lobby' : b.type === 'mafia' ? ['', 'Ops', 'CEO 🔒'][n].replace(' 🔒', lock(n) ? ' 🔒' : '') : n}</button>`).join('')}</div></div>`);
     document.querySelectorAll('#rp-win [data-fl]').forEach((x) => (x.onclick = () => { K.closeUi(); IN.spawn = [-IN.hw + 2.5, -IN.hd + 2.2]; enter(b, +x.dataset.fl); }));
   }
 
@@ -260,8 +260,9 @@
     const tf = new T.Mesh(new T.PlaneGeometry(hw * 2 - 0.2, hd * 2 - 0.2), new T.MeshStandardMaterial({ map: TILES, roughness: 0.12, metalness: 0.05 })); tf.rotation.x = -Math.PI / 2; tf.position.y = Y0 + 0.02; tf.receiveShadow = true; IN.g.add(tf);
     elevator(b, f, 0, -hd + 0.3);
     const glass = E.M('#cfe9f7', { roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.35 });
-    const depth = Math.min(6, hw * 0.42), len = (hd * 2 - 5) / 2;
-    MALL[f].forEach((st, i) => {
+    const list = (b.stores || MALL)[f], rows = Math.ceil(list.length / 2);
+    const depth = Math.min(b.stores ? 7 : 6, hw * 0.42), len = (hd * 2 - 5) / rows;
+    list.forEach((st, i) => {
       const sd = i % 2 ? 1 : -1, k = Math.floor(i / 2), vc = -hd + 1.5 + len * (k + 0.5), front = sd * (hw - depth), inner = sd * (hw - depth / 2);
       // shop floor, glass front with a doorway, a lit sign over the door
       V2.box(depth - 0.2, 0.02, len - 0.3, E.M(st.c, { roughness: 0.6 }), inner, Y0 + 0.03, vc, IN.g, false).material.opacity = 1;
@@ -272,11 +273,12 @@
       const sg = E.textSprite(st.n, st.c, '#ffffff', 3.2, 0.62); sg.position.set(front - sd * 0.22, Y0 + 3.45, vc); IN.g.add(sg);
       // what's inside
       const back = sd * (hw - 0.55), boxes = ['#ff8a3d', '#ffd23f', '#14c79a', '#ff4d8b', '#2f6bff', '#ffffff', '#8a5cff'];
+      if (st.custom) { st.custom({ st, sd, vc, len, depth, front, back, hw, hd, V2, Y0, i }); return; }
       if (st.look === 'food') {
         solid(1.1, len - 1.2, 1.05, st.c, sd * (hw - depth + 1.2), vc); V2.box(1.15, 0.06, len - 1.1, E.M('#f2efe9', { roughness: 0.2 }), sd * (hw - depth + 1.2), Y0 + 1.08, vc, IN.g, false);
         npc('#ffffff', sd * (hw - depth + 2.3), vc, sd > 0 ? -Math.PI / 2 : Math.PI / 2, '#ffffff');
         for (let q = 0; q < 3; q++) V2.box(0.6, 0.35, 0.05, E.M('#1b2531', { emissive: '#ffcf7a', emissiveIntensity: 0.6 }), back - sd * 0.02, Y0 + 2.4, vc - 1.2 + q * 1.2, IN.g, false).rotation.y = Math.PI / 2;
-        room({ u: front - sd * 1.2, v: vc, r: 1.8, label: () => `🍽️ Order at ${st.n}`, use: () => menu(`🍽️ ${st.n}`, FOOD[st.food]) });
+        room({ u: front - sd * 1.2, v: vc, r: 1.8, label: () => `🍽️ Order at ${st.n}`, use: () => menu(`🍽️ ${st.n}`, FOOD[st.food] || st.menu) });
         return;
       }
       if (st.look === 'clothes' || st.look === 'shoes') {
@@ -305,7 +307,7 @@
       const water = V2.cyl(1.55, 1.55, 0.06, E.M('#5fb0e0', { roughness: 0.02, metalness: 0.3, transparent: true, opacity: 0.8 }), 0, Y0 + 0.52, 0.5, IN.g, 32);
       V2.cyl(0.18, 0.25, 1.4, E.M('#e6e1d6', { roughness: 0.3 }), 0, Y0 + 0.9, 0.5, IN.g, 12); IN.cols.push([-1.8, -1.3, 1.8, 2.3]);
       IN.fountain = water;
-      const dir = E.textSprite('LSP MALL · Ground: Food court · 1: Fashion · 2: Tech & toys', '#16203d', '#ffd23f', 6.5, 0.6); dir.position.set(0, Y0 + 3.3, hd - 1.2); IN.g.add(dir);
+      const dir = E.textSprite(b.dirText || 'LSP MALL · Ground: Food court · 1: Fashion · 2: Tech & toys', '#16203d', '#ffd23f', b.dirText ? 9 : 6.5, 0.6); dir.position.set(0, Y0 + 3.3, hd - 1.2); IN.g.add(dir);
       for (const s2 of [-1, 1]) { solid(1.4, 0.8, 0.7, '#ffffff', s2 * 2.2, 3.8); for (const s3 of [-1, 1]) V2.box(0.45, 0.45, 0.45, '#d61f30', s2 * 2.2 + s3 * 0.95, Y0 + 0.23, 3.8, IN.g, false); }
     } else {
       // an escalator going up through the floor above (the elevator takes you there)
@@ -316,6 +318,17 @@
     }
     const pu = hw - depth - 0.9;
     plant(-pu, hd - 1.2); plant(pu, hd - 1.2); plant(-pu, -hd + 1.2); plant(pu, -hd + 1.2);
+    // a big mall gets a real central walkway: planters with trees, benches, kiosks and hanging banners
+    if (b.stores) {
+      const kc = ['#ff4d8b', '#14c79a', '#2f6bff', '#ffb31a'];
+      for (let k = -2; k <= 2; k++) { if (k === 0) continue; const v = k * (hd / 3);
+        solid(2.2, 2.2, 0.6, '#e6e1d6', -4.5, v); V2.cyl(0.12, 0.16, 1.6, '#6b4a2f', -4.5, Y0 + 1.4, v, IN.g, 8); V2.box(1.8, 1.4, 1.8, E.M('#3f8a3a', { roughness: 0.9 }), -4.5, Y0 + 2.6, v, IN.g, false);
+        solid(2.2, 2.2, 0.6, '#e6e1d6', 4.5, v); V2.cyl(0.12, 0.16, 1.6, '#6b4a2f', 4.5, Y0 + 1.4, v, IN.g, 8); V2.box(1.8, 1.4, 1.8, E.M('#3f8a3a', { roughness: 0.9 }), 4.5, Y0 + 2.6, v, IN.g, false);
+        solid(2.2, 0.7, 0.45, '#8b6b4a', -4.5, v + 2); solid(2.2, 0.7, 0.45, '#8b6b4a', 4.5, v - 2);
+        const c = kc[(k + 2) % 4]; solid(1.8, 1.8, 1.05, c, 0, v + (k > 0 ? 3 : -3)); V2.box(2.2, 0.12, 2.2, E.M(c, { roughness: 0.5 }), 0, Y0 + 2.6, v + (k > 0 ? 3 : -3), IN.g, false); for (const [cu, cv] of [[-0.95, -0.95], [0.95, -0.95], [-0.95, 0.95], [0.95, 0.95]]) V2.box(0.08, 1.5, 0.08, '#c9ced6', cu, Y0 + 1.85, v + (k > 0 ? 3 : -3) + cv, IN.g, false);
+      }
+      for (let k = -3; k <= 3; k++) V2.box(0.05, 1.2, 2.4, E.M(kc[(k + 4) % 4], { emissive: kc[(k + 4) % 4], emissiveIntensity: 0.25 }), 0, Y0 + H_IN - 0.9, k * (hd / 3.5), IN.g, false);
+    }
     for (let q = 0; q < 4 + f; q++) { const sh = npc(['#2f6bff', '#ff4d8b', '#14c79a', '#ffb31a', '#8a5cff', '#ffffff'][q % 6], (Math.random() - 0.5) * (hw - depth) * 1.2, (Math.random() - 0.5) * hd * 1.4, Math.random() * Math.PI * 2); sh.userData.wander = true; }
   }
 
@@ -923,6 +936,18 @@
       for (const b of BLD) if (b.type === 'viper') { g.fillStyle = destroyed(b.id) ? '#555' : '#d61f30'; R(b.x - 12, b.z - 12, b.x + 12, b.z + 12); }
     },
   };
-  window.LSPDriveCity = { _leave: () => leaveRoom(), holster: () => { if (CB.armed) toggleGun(false); }, _sel: (id) => { CB.armed = true; selectGun(id); }, join: (admin) => (K ? join(admin) : false), killAll() { let n = 0; for (const e of IN.en) if (!e.dead) { kill(e); n++; } return n; }, _IN: IN, _mall: (f, i) => openStore(MALL[f][i]), _enter: (id, f) => enter(BLD.find((b) => b.id === id), f || 0), _BLD: BLD, _VT: VT };
+  // other modules add their own enterable places: a type, a room layout, and the building
+  const API = {
+    TYPES, LAYOUT, BLD, FOOD, IN, H_IN, get K() { return K; }, get E() { return E; },
+    room, solid, npc, plant, elevator, menu, openStore, enter, leaveRoom, w2, l2,
+    addType(key, def, layout) { TYPES[key] = def; if (layout) LAYOUT[key] = layout; },
+    addPlace(b, door) {
+      BLD.push(b); const fz = b.z + b.s * (b.d / 2), dx = b.doorX != null ? b.doorX : b.x;
+      K.obj({ x: dx, z: fz + b.s * 1.4, r: 1.8, when: () => !IN.b && E.G.mode === 'foot', label: () => `🚪 Enter ${TYPES[b.type].icon} ${b.name || TYPES[b.type].name}`, use: () => enter(b, 0) }, 0, 0);
+      if (door !== false && b.place !== false) K.places.push({ name: b.name || TYPES[b.type].name, icon: TYPES[b.type].icon, x: dx, z: fz + b.s * 3 });
+      return b;
+    },
+  };
+  window.LSPDriveCity = { api: API, _leave: () => leaveRoom(), holster: () => { if (CB.armed) toggleGun(false); }, _sel: (id) => { CB.armed = true; selectGun(id); }, join: (admin) => (K ? join(admin) : false), killAll() { let n = 0; for (const e of IN.en) if (!e.dead) { kill(e); n++; } return n; }, _IN: IN, _mall: (f, i) => openStore(MALL[f][i]), _enter: (id, f) => enter(BLD.find((b) => b.id === id), f || 0), _BLD: BLD, _VT: VT };
   const hook = () => (window.LSPDriveRP ? window.LSPDriveRP.ext(CITY) : setTimeout(hook, 50)); hook();
 })();

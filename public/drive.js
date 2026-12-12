@@ -410,7 +410,7 @@
     g.userData.legs = [leg(-0.12), leg(0.12)]; g.userData.arms = [arm(-0.33), arm(0.33)];
     mesh(G0.hips, pm, 0, 0.95, 0); mesh(G0.torso, sm, 0, 1.24, 0); mesh(G0.neck, sk, 0, 1.55, 0);
     const head = mesh(G0.head, sk, 0, 1.76, 0.01);
-    mesh(G0.hair, hairM, 0, 1.79, -0.005);
+    g.userData.hair = mesh(G0.hair, hairM, 0, 1.79, -0.005);
     const eyeM = M('#16181f', { roughness: 0.3 }); mesh(G0.eye, eyeM, -0.07, 1.79, 0.18).castShadow = false; mesh(G0.eye, eyeM, 0.07, 1.79, 0.18).castShadow = false;
     mesh(G0.nose, sk, 0, 1.74, 0.2).castShadow = false; mesh(G0.ear, sk, -0.195, 1.76, 0, null).castShadow = false; mesh(G0.ear, sk, 0.195, 1.76, 0).castShadow = false;
     box(0.09, 0.018, 0.01, M('#9a4a3a'), 0, 1.68, 0.19, g, false);

@@ -188,7 +188,8 @@
       const x0 = RX(bi) + C.HALF, z0 = RX(bj) + C.HALF, S = C.CELL - C.ROAD;
       if (inCore(x0, z0, x0 + S, z0 + S)) continue;
       const B = planBlock(bi, bj); W.blocks.set(bi + ',' + bj, B);
-      for (const b of B.b) addCol(b.x - b.w / 2, b.z - b.d / 2, b.x + b.w / 2, b.z + b.d / 2);
+      for (const b of B.b) if (!b.nocol) addCol(b.x - b.w / 2, b.z - b.d / 2, b.x + b.w / 2, b.z + b.d / 2);
+      if (B.cols) for (const c of B.cols) addCol(...c);
       for (const t of B.t) if (t[3] !== 2 || true) addCol(t[0] - 0.35, t[1] - 0.35, t[0] + 0.35, t[1] + 0.35);
       if (B.pond) { const [px, pz, pr] = B.pond; addCol(px - pr * 0.8, pz - pr * 0.8, px + pr * 0.8, pz + pr * 0.8); }
       const ci = Math.floor((bi - GI0) / CH), cj = Math.floor((bj - GI0) / CH), key = ci + ',' + cj;
@@ -584,6 +585,7 @@
       if (okNode(i, j + 1) && !(down(i, j) && down(i, j + 1))) g.fillRect(X(x + HALF), Z(RX(j + 1) + HALF), HALF * 2, C.CELL + HALF * 2);
     }
   };
+  W.ensureMat = (name, make) => (MAT[name] || (MAT[name] = make()));
   W.mapCanvas = () => C && C.WORLD && C.WORLD.map ? C.WORLD.map : null;
   W.zoneAt = (x, z) => { const bi = Math.floor((x + 216 - 7) / 72), bj = Math.floor((z + 216 - 7) / 72), B = W.blocks.get(bi + ',' + bj); return B ? B.zone : null; };
   W.stats = () => { let near = 0, far = 0; for (const ch of CHUNKS.values()) { if (ch.near) near++; if (ch.far && ch.far.visible) far++; } return { near, far, chunks: CHUNKS.size, blocks: W.blocks.size }; };
