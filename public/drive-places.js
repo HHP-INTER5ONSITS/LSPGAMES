@@ -67,7 +67,7 @@
     H.boxC(bk('gold'), x, h - 0.6, z, w + 0.6, 0.8, d + 0.6, 0);
     H.boxC(bk('gold'), x, 6.2, fz + 3, 26, 0.5, 6, 0); H.boxC(bk('white'), x, 5.7, fz + 3, 25.6, 0.5, 5.6, 0);
     for (const cx of [-12, -6, 6, 12]) H.cyl(bk('white'), x + cx, 0.17, fz + 5.6, 0.32, 5.6, 14);
-    for (const dx of [-6, -2, 2, 6]) { H.boxC(bk('dark'), x + dx, 0.17, fz + 0.35, 3.2, 3.4, 0.1, 0); H.boxC(bk('shopGlass'), x + dx, 0.4, fz + 0.42, 2.8, 2.9, 0.06, 0); }
+    for (const dx of [-6, -2, 2, 6]) { H.boxC(bk('dark'), x + dx, 0.17, fz + 0.35, 3.2, 3.4, 0.1, 0); H.boxC(bk('shopGlass'), x + dx, 0.4, fz + 0.42, 2.8, 2.9, 0.06, 'face'); }
     // coloured store panels along the front
     const cols = ['awn0', 'awn1', 'awn2', 'awn3', 'awn5', 'awn6'];
     cols.forEach((c, i) => { const px = i < 3 ? x - hw + 3 + i * 3.4 : x + hw - 3 - (i - 3) * 3.4; H.boxC(bk(c), px, 7, fz + 0.15, 2.4, 10, 0.2, 0); });
@@ -133,7 +133,7 @@
     // shop window on the street side, solid walls round the back, flats above
     H.box(bk('fac' + b.shop.fac), x - hw, 0.17, z - hd, x + hw, h, z + hd, 'fac', null, 1, 0, 0, false, true);
     H.boxC(bk('shopFrame'), x, 0.17, fz + s * 0.06, w + 0.1, BASE + 0.2, 0.3, 0);
-    H.boxC(bk('shopGlass'), x - 2.4, 0.6, fz + s * 0.24, w - 6.4, BASE - 1.5, 0.08, 0);
+    H.boxC(bk('shopGlass'), x - 2.4, 0.6, fz + s * 0.24, w - 6.4, BASE - 1.5, 0.08, 'face');
     H.boxC(bk('dark'), x + hw - 2.2, 0.17, fz + s * 0.24, 2.4, 3.1, 0.06, 0);
     H.boxC(bk('shopGlass'), x + hw - 2.2, 0.3, fz + s * 0.27, 2.0, 2.8, 0.04, 0);
     H.boxC(bk('trim'), x, BASE + 0.2, fz + s * 0.2, w + 0.3, 0.35, 0.5, 0);

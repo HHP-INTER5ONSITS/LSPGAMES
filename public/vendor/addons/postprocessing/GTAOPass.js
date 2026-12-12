@@ -504,7 +504,8 @@ class GTAOPass extends Pass {
 
 			cache.set( object, object.visible );
 
-			if ( object.isPoints || object.isLine ) object.visible = false;
+			// LSP Games: see-through things that write no depth (clouds, decals, signs) stay out of the AO pass
+			if ( object.isPoints || object.isLine || object.isSprite || object.userData.noAO || ( object.material && object.material.transparent && object.material.depthWrite === false ) ) object.visible = false;
 
 		} );
 

@@ -754,6 +754,13 @@
     }
     // trees (instanced)
     const addTrees = (list) => {
+      const TK = window.LSPDriveWorld && LSPDriveWorld.treeKit && LSPDriveWorld.treeKit(T, canvasTex);
+      if (TK) {
+        const t1 = new T.InstancedMesh(TK.trunk, TK.trunkMat, list.length), t2 = new T.InstancedMesh(TK.crown, TK.leafMat, list.length);
+        const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), c = new T.Color();
+        list.forEach(([x, z, s], i) => { q.setFromEuler(e.set(0, Math.random() * 6, 0)); m.compose(new T.Vector3(x, ground(x, z) + 0.1, z), q, new T.Vector3(s, s, s)); t1.setMatrixAt(i, m); t2.setMatrixAt(i, m); t2.setColorAt(i, c.setHSL(0.22 + Math.random() * 0.08, 0.35, 0.62 + Math.random() * 0.25)); });
+        t1.castShadow = t2.castShadow = true; t2.receiveShadow = true; t2.userData.leaves = true; scene.add(t1); scene.add(t2); return;
+      }
       const trunk = new T.CylinderGeometry(0.18, 0.26, 2.2, 6); trunk.translate(0, 1.1, 0);
       const leaf = merge([[0, 3.4, 0, 1.6], [0.9, 3.0, 0.3, 1.1], [-0.8, 3.1, -0.4, 1.15], [0.2, 4.3, -0.2, 1.1], [-0.3, 3.0, 0.9, 1.0]].map(([x, y, z, r]) => { const q = new T.IcosahedronGeometry(r, 1); q.translate(x, y, z); return q; })); trunk.translate(0, 0, 0);
       const t1 = new T.InstancedMesh(trunk, M('#6b4a2f'), list.length), t2 = new T.InstancedMesh(leaf, M('#3f8a3a', { roughness: 0.85 }), list.length);
@@ -791,7 +798,7 @@
     box(1, 1.2, CORE.z1 - CITY_Z1, bar2, CORE.x0 - 0.5, 0.6, (CITY_Z1 + CORE.z1) / 2, scene); addCol(CORE.x0 - 1.5, CITY_Z1, CORE.x0, CORE.z1 + 1.5);
     box(PARK_X0 - 8 - CORE.x0, 1.2, 1, bar2, (CORE.x0 + PARK_X0 - 8) / 2, 0.6, CORE.z1 + 0.5, scene); addCol(CORE.x0 - 1.5, CORE.z1, PARK_X0 - 8, CORE.z1 + 1.5);
     box(1, 1.2, CORE.z1 - CITY_Z1, bar2, PARK_X0 - 8.5, 0.6, (CITY_Z1 + CORE.z1) / 2, scene);
-    if (window.LSPDriveWorld) try { LSPDriveWorld.build({ T, scene, renderer, camera, sun, M, box, canvasTex, textSprite, addCol, RX, CELL, ROAD, HALF, LANE, LAND, CORE, CITY_Z1, PARK_X0, GI0, GI1, okNode, ground, WORLD, G, getP: () => P, getF: () => F, person }); } catch (e) { console.error('world', e); }
+    if (window.LSPDriveWorld) try { LSPDriveWorld.build({ T, scene, renderer, camera, sun, M, box, canvasTex, textSprite, addCol, pal, carBody, TBODY, RX, CELL, ROAD, HALF, LANE, LAND, CORE, CITY_Z1, PARK_X0, GI0, GI1, okNode, ground, WORLD, G, getP: () => P, getF: () => F, person }); } catch (e) { console.error('world', e); }
     initFx();
     if (window.LSPDriveReal) try { LSPDriveReal.init({ WORLD, T, scene, renderer, camera, sun, M, box, merge, canvasTex, roadMat, pal, RX, NB, GI0, GI1, okNode, nearestNode, LAND, HALF, CELL, ROAD, LANE, PARKS, TBODY, TCOLORS, carBody, person, G, getF: () => F, getP: () => P, K, TIN, sfx, puff, addCol }); } catch (e) { console.error('realism', e); }
     if (window.LSPDriveRP) try { window.LSPDriveRP.build({ WORLD, renderer, SPAWN, T, scene, camera, sun, M, box, canvasTex, textSprite, person, puff, addCol, lotC, RP_LOTS, G, getP: () => P, getF: () => F, K, TIN, pop, sfx, BOUND, CITY_Z1, solidAt, merge, CITY_BLDGS, ground, RX, HALF, TURF, wreckFx: (x, z) => { for (let i = 0; i < 18; i++) puff(x + rand(-4, 4), rand(0.5, 6), z + rand(-4, 4), i % 2 ? '#3a3a3a' : '#ff8a3d', 3, 1.6, rand(-2, 2), rand(1, 4), rand(-2, 2), 2.5, 0.7); }, getHeat: () => G.heat }); } catch (e) { console.error('roleplay world', e); }
@@ -1285,7 +1292,7 @@
     sharpShadows(FX.on && !!FX.comp);
     if (!on || FX.comp || FX.loading || !renderer) return;
     const V = './vendor/addons/postprocessing/';
-    FX.loading = Promise.all([import(V + 'EffectComposer.js'), import(V + 'RenderPass.js'), import(V + 'UnrealBloomPass.js'), import(V + 'ShaderPass.js'), import(V + 'OutputPass.js'), import('./vendor/addons/shaders/FXAAShader.js'), import(V + 'GTAOPass.js')]).then(([ec, rp, ub, sp, op, fx, ao]) => {
+    FX.loading = Promise.all([import(V + 'EffectComposer.js'), import(V + 'RenderPass.js'), import(V + 'UnrealBloomPass.js'), import(V + 'ShaderPass.js'), import(V + 'OutputPass.js'), import('./vendor/addons/shaders/FXAAShader.js'), import(V + 'GTAOPass.js?v=20261213')]).then(([ec, rp, ub, sp, op, fx, ao]) => {
       const w = innerWidth, h = innerHeight, rt = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, samples: 0 });
       const comp = new ec.EffectComposer(renderer, rt); comp.setPixelRatio(renderer.getPixelRatio()); comp.setSize(w, h);
       comp.addPass(new rp.RenderPass(scene, camera));

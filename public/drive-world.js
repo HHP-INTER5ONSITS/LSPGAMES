@@ -46,7 +46,7 @@
   // uv modes: fac = facade atlas (20 m x 14 m), w = world scale s (origin ox, oz), sid = siding, 0 = none
   function uvSide(m, along, y, s) { if (m === 'fac') return [along / 20, y / 14]; if (m === 'sid') return [along / 4, y / 2.4]; if (m === 'w') return [along / s, y / s]; return [0, 0]; }
   function box(b, x0, y0, z0, x1, y1, z1, m, col, s = 1, ox = 0, oz = 0, noTop, noBottom) {
-    const S = (al, y) => uvSide(m, al, y, s);
+    const S = m === 'face' ? (al, y) => [al > 0 ? 1 : 0, y > y0 ? 1 : 0] : (al, y) => uvSide(m, al, y, s);
     // +x
     let a0 = S(0, y0), a1 = S(z1 - z0, y1);
     b.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0], [a0[0], a0[1], a1[0], a0[1], a1[0], a1[1], a0[0], a1[1]], col);
@@ -90,6 +90,49 @@
       b.tri([x, y0 + h, z], [x + c1 * r, y0 + h, z + s1 * r], [x + c0 * r, y0 + h, z + s0 * r], [0, 1, 0], [0, 0, 0, 0, 0, 0], col);
     }
   }
+
+  /* ---------- realistic trees: trunks with branches and crowns made of leaf cards ---------- */
+  let TREEKIT = null;
+  W.treeKit = function (T_, canvasTex) {
+    if (TREEKIT) return TREEKIT; const Tq = T_; if (!T) T = T_;
+    const leafTex = (pine) => canvasTex(512, 512, (g, w, h) => {
+      g.clearRect(0, 0, w, h); const R = rng(pine ? 77 : 55);
+      // twigs first, then hundreds of leaves, thick in the middle and ragged at the edge
+      g.strokeStyle = '#4a3524'; g.lineWidth = 3; for (let k = 0; k < 9; k++) { const a = R() * TAU; g.beginPath(); g.moveTo(256, 256); g.lineTo(256 + Math.cos(a) * 200, 256 + Math.sin(a) * 200); g.stroke(); }
+      const n = pine ? 2600 : 1500;
+      for (let k = 0; k < n; k++) {
+        const a = R() * TAU, r = Math.pow(R(), 0.6) * 236, x = 256 + Math.cos(a) * r, y = 256 + Math.sin(a) * r * (pine ? 0.85 : 1);
+        const hue = pine ? 120 + R() * 25 : 78 + R() * 45, l = (pine ? 16 : 22) + R() * (pine ? 16 : 26) - (r / 236) * 4;
+        g.save(); g.translate(x, y); g.rotate(pine ? a + Math.PI / 2 + (R() - 0.5) * 0.6 : R() * TAU);
+        g.fillStyle = `hsl(${hue},${pine ? 35 : 45 + R() * 15}%,${l}%)`;
+        if (pine) g.fillRect(-1, -7, 2.2, 14); else { g.beginPath(); g.ellipse(0, 0, 9 + R() * 5, 4 + R() * 2.5, 0, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,230,.12)'; g.beginPath(); g.ellipse(-2, -1, 4, 1.5, 0, 0, TAU); g.fill(); }
+        g.restore();
+      }
+    });
+    const crown = (cy, rad, n, size, seed, flatY) => {
+      const b = new Bucket(), R = rng(seed);
+      for (let k = 0; k < n; k++) {
+        const u = R() * 2 - 1, a = R() * TAU, rr = rad * (0.45 + R() * 0.55), cxk = Math.sqrt(1 - u * u) * Math.cos(a) * rr, czk = Math.sqrt(1 - u * u) * Math.sin(a) * rr, cyk = cy + u * rr * (flatY || 0.75);
+        const yaw = R() * TAU, pitch = (R() - 0.5) * 1.6, s2 = size * (0.8 + R() * 0.4), ex = [Math.cos(yaw) * s2 / 2, 0, -Math.sin(yaw) * s2 / 2], ey = [Math.sin(yaw) * Math.sin(pitch) * s2 / 2, Math.cos(pitch) * s2 / 2, Math.cos(yaw) * Math.sin(pitch) * s2 / 2];
+        const P = (sx, sy) => [cxk + ex[0] * sx + ey[0] * sy, cyk + ex[1] * sx + ey[1] * sy, czk + ex[2] * sx + ey[2] * sy];
+        const v = [P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)], k0 = b.count;
+        v.forEach((q, i) => { let nx = q[0], ny = q[1] - cy + rad * 0.35, nz = q[2]; const l = Math.hypot(nx, ny, nz) || 1; b.vert(q[0], q[1], q[2], nx / l, ny / l, nz / l, [0, 1, 1, 0][i], [0, 0, 1, 1][i]); });
+        b.i.push(k0, k0 + 1, k0 + 2, k0, k0 + 2, k0 + 3);
+      }
+      return b.geo();
+    };
+    const tr = (g, x, y, z, rx = 0, rz = 0) => { g.rotateX(rx); g.rotateZ(rz); g.translate(x, y, z); return g; };
+    const mergeG = (list) => { const b = new Bucket(); for (const geo of list) { const p = geo.attributes.position, n = geo.attributes.normal, u = geo.attributes.uv, idx = geo.index, k = b.count; for (let i = 0; i < p.count; i++) b.vert(p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), u ? u.getX(i) : 0, u ? u.getY(i) : 0); if (idx) for (let i = 0; i < idx.count; i++) b.i.push(k + idx.getX(i)); else for (let i = 0; i < p.count; i++) b.i.push(k + i); } return b.geo(); };
+    const trunk = mergeG([tr(new Tq.CylinderGeometry(0.13, 0.24, 3.4, 8), 0, 1.7, 0), tr(new Tq.CylinderGeometry(0.05, 0.09, 1.6, 6), 0.4, 3.1, 0, 0, -0.7), tr(new Tq.CylinderGeometry(0.05, 0.09, 1.5, 6), -0.35, 3.3, 0.1, 0.3, 0.75), tr(new Tq.CylinderGeometry(0.05, 0.08, 1.4, 6), 0.05, 3.2, -0.4, -0.75, 0)]);
+    const leafMat = new Tq.MeshStandardMaterial({ map: leafTex(false), alphaTest: 0.42, side: Tq.DoubleSide, roughness: 0.82 });
+    const pineMat = new Tq.MeshStandardMaterial({ map: leafTex(true), alphaTest: 0.42, side: Tq.DoubleSide, roughness: 0.9 });
+    // pine: tiers of drooping cards round a straight trunk
+    const pb = new Bucket(), R = rng(9);
+    for (let t = 0; t < 7; t++) { const y = 1.9 + t * 0.95, r = 2.6 - t * 0.33; for (let k = 0; k < 9; k++) { const a = (k / 9) * TAU + t * 0.4 + R() * 0.3, c = Math.cos(a), sn = Math.sin(a), droop = 0.4; const v = [[-sn * r * 0.5, y + 0.35, c * r * 0.5], [sn * r * 0.5, y + 0.35, -c * r * 0.5], [c * r + sn * r * 0.75, y - r * droop, sn * r - c * r * 0.75], [c * r - sn * r * 0.75, y - r * droop, sn * r + c * r * 0.75]]; const k0 = pb.count; v.forEach((q, i) => { const l = Math.hypot(q[0], 0.6, q[2]) || 1; pb.vert(q[0], q[1], q[2], q[0] / l, 0.6 / l, q[2] / l, [0.5 - 0.45, 0.5 + 0.45, 1, 0][i], [0.5, 0.5, 1, 1][i]); }); pb.i.push(k0, k0 + 1, k0 + 2, k0, k0 + 2, k0 + 3); } }
+    { const y = 8.6, k0 = pb.count; for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI, c = Math.cos(a) * 0.5, sn = Math.sin(a) * 0.5, k1 = pb.count; [[-c, 7.6, -sn], [c, 7.6, sn], [c, y + 0.6, sn], [-c, y + 0.6, -sn]].forEach((q, i) => pb.vert(q[0], q[1], q[2], 0, 1, 0, [0.3, 0.7, 0.7, 0.3][i], [0.3, 0.3, 0.7, 0.7][i])); pb.i.push(k1, k1 + 1, k1 + 2, k1, k1 + 2, k1 + 3); } }
+    TREEKIT = { trunk, crown: crown(3.9, 1.7, 22, 2.5, 3), crown2: crown(3.6, 1.45, 18, 2.2, 8, 0.65), leafMat, pine: pb.geo(), pineT: tr(new Tq.CylinderGeometry(0.12, 0.26, 8.6, 8), 0, 4.3, 0), pineMat, trunkMat: new Tq.MeshStandardMaterial({ color: '#5b4330', roughness: 0.95 }) };
+    return TREEKIT;
+  };
 
   /* ---------- districts ---------- */
   const ZCOL = { city: '#c3c8d0', mid: '#c9cdd3', sub: '#9cc58a', park: '#6aa857', lot: '#9aa0a8', ind: '#b9b4a8', farm: '#c8b46a', forest: '#3f7d3a', beach: '#d9d2bd', coast: '#86c07a', plaza: '#cfd2d6' };
@@ -191,6 +234,7 @@
       for (const b of B.b) if (!b.nocol) addCol(b.x - b.w / 2, b.z - b.d / 2, b.x + b.w / 2, b.z + b.d / 2);
       if (B.cols) for (const c of B.cols) addCol(...c);
       for (const t of B.t) if (t[3] !== 2 || true) addCol(t[0] - 0.35, t[1] - 0.35, t[0] + 0.35, t[1] + 0.35);
+      for (const c of B.cars) addCol(c[0] - 1, c[1] - 2.2, c[0] + 1, c[1] + 2.2);
       if (B.pond) { const [px, pz, pr] = B.pond; addCol(px - pr * 0.8, pz - pr * 0.8, px + pr * 0.8, pz + pr * 0.8); }
       const ci = Math.floor((bi - GI0) / CH), cj = Math.floor((bj - GI0) / CH), key = ci + ',' + cj;
       let ch = CHUNKS.get(key); if (!ch) CHUNKS.set(key, (ch = { ci, cj, blocks: [], near: null, far: null, job: null }));
@@ -210,6 +254,7 @@
       if (ch) { const jx = x + (hash(a | 0, z | 0, 3) - 0.5) * 6, jz = z + (hash(x | 0, a | 0, 5) - 0.5) * 6; ch.palms.push([jx, jz, 0.9 + hash(a | 0, 1, 2) * 0.4, 2]); addCol(jx - 0.35, jz - 0.35, jx + 0.35, jz + 0.35); }
     }
     makeMaterials(); makeShared(); beach(); mountains();
+    if (C.WORLD && C.WORLD.lamps && C.WORLD.lamps.length) { const L2 = C.WORLD.lamps, im = new T.InstancedMesh(GEO.pool, MAT.pool, L2.length), m4 = new T.Matrix4(); L2.forEach(([x, z, r], i) => { m4.makeTranslation(x + Math.sin(r) * 2.0, 0.2, z + Math.cos(r) * 2.0); im.setMatrixAt(i, m4); }); im.renderOrder = 2; im.computeBoundingSphere(); scene.add(im); }
     W.ready = true;
   };
 
@@ -222,12 +267,18 @@
       walk: S('#b9bec7', { roughness: 0.95 }), lawn: S('#6ea85a', { roughness: 1 }), road: S('#3d4046', { roughness: 0.92 }), asphalt: S('#4a4d53', { roughness: 0.92 }),
       concrete: S('#a9a9a4', { roughness: 0.95 }), field: S('#a07a4a', { roughness: 1, vertexColors: true }), forest: S('#3d5f2e', { roughness: 1 }),
       siding: S('#ffffff', { vertexColors: true, roughness: 0.8 }), roofclay: S('#b0553a', { roughness: 0.8 }), roofgrey: S('#5d6166', { roughness: 0.85 }),
-      hglass: S('#25323e', { metalness: 0.6, roughness: 0.08 }), hframe: S('#f2f2ee', { roughness: 0.6 }), door: S('#5e3f2a', { roughness: 0.7 }), garage: S('#e6e6e1', { roughness: 0.6 }),
+      hglass: S('#25323e', { metalness: 0.6, roughness: 0.08, emissive: '#ffcf8a', emissiveIntensity: 0 }), hframe: S('#f2f2ee', { roughness: 0.6 }), door: S('#5e3f2a', { roughness: 0.7 }), garage: S('#e6e6e1', { roughness: 0.6 }),
       dark: S('#26292e', { roughness: 0.7 }), metal: S('#ffffff', { vertexColors: true, roughness: 0.6, metalness: 0.1 }), hedge: S('#2f5528', { roughness: 0.95 }),
       water: S('#2f6f8f', { roughness: 0.05, metalness: 0.4 }), sand: S('#e3cf9e', { roughness: 1 }), path: S('#cfc6b4', { roughness: 0.95 }),
       chimney: S('#8a5a46'), wood: S('#7a5a3c'), container: S('#ffffff', { vertexColors: true, roughness: 0.6, metalness: 0.4 }),
       far: S('#ffffff', { vertexColors: true, roughness: 0.9 }),
     };
+    MAT.ao = new T.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+      map: C.canvasTex(4, 64, (g) => { const gr = g.createLinearGradient(0, 64, 0, 0); gr.addColorStop(0, 'rgba(0,0,0,0.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 64); }) });
+    MAT.ao.map.wrapS = MAT.ao.map.wrapT = T.ClampToEdgeWrapping;
+    MAT.pool = new T.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+      map: C.canvasTex(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,214,150,0.85)'); r.addColorStop(0.45, 'rgba(255,190,120,0.35)'); r.addColorStop(1, 'rgba(255,170,90,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }) });
+    MAT.pool.map.wrapS = MAT.pool.map.wrapT = T.ClampToEdgeWrapping;
     MAT.shopGlass = null; scene.traverse((o) => { if (o.material && o.material.name === 'shopGlass') MAT.shopGlass = o.material; });
     if (!MAT.shopGlass) MAT.shopGlass = S('#6a7f95', { metalness: 0.4, roughness: 0.1 });
     MAT.awn = ['#d61f30', '#14c79a', '#2f6bff', '#ffb31a', '#16203d', '#6a3fa0', '#2f6b4f'].map((c) => S(c, { roughness: 0.8 }));
@@ -242,14 +293,18 @@
     const loader = new T.TextureLoader(), aniso = Math.min(8, C.renderer.capabilities.getMaxAnisotropy());
     const load = (f, srgb, cb) => loader.load('vendor/textures/' + f, (t) => { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = aniso; if (srgb) t.colorSpace = T.SRGBColorSpace; cb(t); }, undefined, () => {});
     const setMap = (m, key, t, col) => { m[key] = t; if (col) m.color.set(col); m.needsUpdate = true; };
-    load('facade_rm.png', false, (t) => { for (let i = 0; i < 6; i++) { setMap(MAT.fac[i], 'roughnessMap', t); setMap(MAT.fac[i], 'metalnessMap', t); MAT.fac[i].metalness = 1; } });
-    load('facade_em.png', true, (t) => { for (let i = 0; i < 6; i++) setMap(MAT.fac[i], 'emissiveMap', t); });
-    for (let i = 0; i < 6; i++) load(`facade_${i}.jpg`, true, (t) => setMap(MAT.fac[i], 'map', t, '#ffffff'));
+    // downtown's six palettes use the same photo walls (its geometry has the same 20 m x 14 m mapping)
+    const DT = [5, 2, 3, 0, 6, 1], FM = MAT.fac.map((m) => [m]);
+    if (C.pal) C.pal.forEach((p, i) => { if (p.mat && DT[i] != null) FM[DT[i]].push(p.mat); });
+    W.downtownFacades = 0;
+    const each = (i, fn) => { for (const m of FM[i]) { fn(m); m.needsUpdate = true; } };
+    load('facade_rm.png', false, (t) => { for (let i = 0; i < 6; i++) each(i, (m) => { m.roughnessMap = t; m.metalnessMap = t; m.metalness = 1; m.roughness = 1; }); });
+    load('facade_em.png', true, (t) => { for (let i = 0; i < 6; i++) each(i, (m) => { m.emissiveMap = t; m.emissive = new T.Color('#ffffff'); }); });
+    for (let i = 0; i < 6; i++) load(`facade_${i}.jpg`, true, (t) => { each(i, (m) => { m.map = t; m.color.set('#ffffff'); }); W.downtownFacades++; });
     for (const g of [0, 1]) {
-      const m = MAT.fac[6 + g];
-      load(`facade_glass${g}.jpg`, true, (t) => setMap(m, 'map', t, '#ffffff'));
-      load(`facade_glass${g}_rm.png`, false, (t) => { setMap(m, 'roughnessMap', t); setMap(m, 'metalnessMap', t); m.metalness = 1; });
-      load(`facade_glass${g}_em.png`, true, (t) => setMap(m, 'emissiveMap', t));
+      load(`facade_glass${g}.jpg`, true, (t) => each(6 + g, (m) => { m.map = t; m.color.set('#ffffff'); }));
+      load(`facade_glass${g}_rm.png`, false, (t) => each(6 + g, (m) => { m.roughnessMap = t; m.metalnessMap = t; m.metalness = 1; m.roughness = 1; }));
+      load(`facade_glass${g}_em.png`, true, (t) => each(6 + g, (m) => { m.emissiveMap = t; m.emissive = new T.Color('#ffffff'); }));
     }
     load('asphalt_diff.jpg', true, (t) => { setMap(MAT.road, 'map', t, '#c9c9c9'); const t2 = t.clone(); t2.needsUpdate = true; setMap(MAT.asphalt, 'map', t2, '#b5b5b5'); });
     load('asphalt_nor.jpg', false, (t) => { setMap(MAT.road, 'normalMap', t); MAT.road.normalScale.set(0.9, 0.9); });
@@ -293,17 +348,25 @@
     GEO.palm = merge(fr);
     const pole = tr(new T.CylinderGeometry(0.09, 0.13, 7, 6), 0, 3.5, 0), arm = tr(new T.BoxGeometry(0.12, 0.12, 2.2), 0, 6.9, 1.0);
     GEO.lampPole = merge([[pole, null], [arm, null]]); GEO.lampHead = tr(new T.BoxGeometry(0.5, 0.18, 0.8), 0, 6.8, 2.0);
+    GEO.pool = new T.PlaneGeometry(13, 13); GEO.pool.rotateX(-Math.PI / 2);
     // a simple parked car: body + cabin, and the dark bits (glass, wheels, bumpers)
     GEO.carBody = merge([[tr(new T.BoxGeometry(1.8, 0.62, 4.3), 0, 0.62, 0), null], [tr(new T.BoxGeometry(1.62, 0.55, 2.3), 0, 1.2, -0.2), null]]);
     const wh = []; for (const [x, z] of [[-0.82, 1.35], [0.82, 1.35], [-0.82, -1.35], [0.82, -1.35]]) wh.push([tr(new T.CylinderGeometry(0.34, 0.34, 0.26, 12), x, 0.34, z, 0, 0, Math.PI / 2), null]);
     wh.push([tr(new T.BoxGeometry(1.66, 0.46, 2.32), 0, 1.22, -0.2), null], [tr(new T.BoxGeometry(1.84, 0.2, 0.25), 0, 0.42, 2.18), null], [tr(new T.BoxGeometry(1.84, 0.2, 0.25), 0, 0.42, -2.18), null]);
     GEO.carDark = merge(wh);
+    // with the game's real car shapes, parked cars look like the ones on the road
+    if (C.carBody && C.TBODY) { const tb = C.TBODY.sedan, CB = C.carBody(tb); GEO.carBody = CB.body; GEO.carRoof = CB.roof; GEO.carGlass = CB.glass;
+      const ws = []; for (const sz of [1, -1]) for (const sx of [-1, 1]) ws.push([tr(new T.CylinderGeometry(tb.wr, tb.wr, tb.ww, 14), sx * (tb.W / 2 - tb.ww / 2 + 0.03), tb.wr, sz * (tb.L / 2 - tb.wr - 0.32), 0, 0, Math.PI / 2), null]);
+      GEO.carDark = merge(ws); GEO.real = true; }
     GEO.bench = merge([[tr(new T.BoxGeometry(1.8, 0.08, 0.5), 0, 0.48, 0), null], [tr(new T.BoxGeometry(1.8, 0.45, 0.07), 0, 0.75, -0.24), null], [tr(new T.BoxGeometry(0.08, 0.48, 0.45), -0.8, 0.24, 0), null], [tr(new T.BoxGeometry(0.08, 0.48, 0.45), 0.8, 0.24, 0), null]]);
     const S = (c, o = {}) => new T.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.85 }, o));
     MAT.trunk = S('#5b4330', { roughness: 0.95 }); MAT.leaf = S('#ffffff', { roughness: 0.85 }); MAT.pine = S('#ffffff', { roughness: 0.9, flatShading: true });
+    const TK = W.treeKit(T, C.canvasTex);
+    if (TK) { GEO.trunk = TK.trunk; GEO.leaf = TK.crown; GEO.pineT = TK.pineT; GEO.pine = TK.pine; MAT.trunk = TK.trunkMat; MAT.leaf = TK.leafMat; MAT.pine = TK.pineMat; }
     MAT.palmT = S('#8a7358', { roughness: 0.95 }); MAT.palm = S('#4f8a3a', { roughness: 0.8, side: T.DoubleSide });
     MAT.lampPole = S('#5a6070', { metalness: 0.5, roughness: 0.5 }); MAT.lampHead = S('#fffbe6', { emissive: '#fff1c2', emissiveIntensity: 0.6 });
-    MAT.carBody = S('#ffffff', { metalness: 0.55, roughness: 0.32 }); MAT.carDark = S('#15171b', { metalness: 0.4, roughness: 0.25 });
+    MAT.carBody = new T.MeshPhysicalMaterial({ color: '#ffffff', metalness: 0.55, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.1 }); MAT.carDark = S('#17181c', { roughness: 0.95 });
+    MAT.carGlass = S('#1a2633', { metalness: 0.6, roughness: 0.05 });
     MAT.bench = S('#7a5a3c', { roughness: 0.8 });
   }
 
@@ -406,8 +469,8 @@
     // turn the buckets into meshes
     const g = new T.Group(); g.name = 'chunk'; g.userData.k = ch.ci + ',' + ch.cj;
     const matOf = (name) => { if (name.startsWith('fac')) return MAT.fac[+name.slice(3)]; if (name.startsWith('awn')) return MAT.awn[+name.slice(3)]; return MAT[name]; };
-    const noShadow = new Set(['road', 'lines', 'walk', 'lawn', 'asphalt', 'bays', 'concrete', 'field', 'forest', 'path', 'water', 'shopGlass']);
-    for (const name in k) { const geo = k[name].geo(); if (!geo) continue; const m = new T.Mesh(geo, matOf(name)); m.receiveShadow = true; m.castShadow = !noShadow.has(name); if (name === 'lines' || name === 'bays') m.renderOrder = 1; if (name === 'road') m.userData.surface = 'road'; if (name === 'shopGlass' || name === 'shopFrame' || name.startsWith('awn')) m.userData.streetLevel = true; g.add(m); }
+    const noShadow = new Set(['road', 'lines', 'walk', 'lawn', 'asphalt', 'bays', 'concrete', 'field', 'forest', 'path', 'water', 'shopGlass', 'ao', 'track', 'turf', 'white']);
+    for (const name in k) { const geo = k[name].geo(); if (!geo) continue; const m = new T.Mesh(geo, matOf(name)); m.receiveShadow = true; m.castShadow = !noShadow.has(name); if (name === 'lines' || name === 'bays' || name === 'ao') m.renderOrder = 1; if (name === 'road') m.userData.surface = 'road'; if (name === 'shopGlass' || name === 'shopFrame' || name.startsWith('awn')) m.userData.streetLevel = true; g.add(m); }
     yield;
     const inst = (geo, mat, list, place, color) => {
       if (!list.length) return; const im = new T.InstancedMesh(geo, mat, list.length), m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), v = new T.Vector3(), sc = new T.Vector3(), c = new T.Color();
@@ -415,27 +478,38 @@
       im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); g.add(im); return im;
     };
     const treeP = (it, v, e, sc, i) => { v.set(it[0], 0.16, it[1]); e.set(0, hash(it[0] | 0, it[1] | 0, 1) * 6.28, 0); sc.setScalar(it[2]); };
-    const leafC = (it, c) => c.setHSL(0.24 + hash(it[0] | 0, it[1] | 0, 2) * 0.1, 0.42, 0.26 + hash(it[1] | 0, it[0] | 0, 3) * 0.14);
+    const leafC = (it, c) => c.setHSL(0.2 + hash(it[0] | 0, it[1] | 0, 2) * 0.1, 0.35, 0.6 + hash(it[1] | 0, it[0] | 0, 3) * 0.3);
     inst(GEO.trunk, MAT.trunk, trees[0], treeP); inst(GEO.leaf, MAT.leaf, trees[0], treeP, leafC);
-    inst(GEO.pineT, MAT.trunk, trees[1], treeP); inst(GEO.pine, MAT.pine, trees[1], treeP, (it, c) => c.setHSL(0.3 + hash(it[0] | 0, it[1] | 0, 4) * 0.06, 0.4, 0.2 + hash(it[1] | 0, it[0] | 0, 5) * 0.08));
+    inst(GEO.pineT, MAT.trunk, trees[1], treeP); inst(GEO.pine, MAT.pine, trees[1], treeP, (it, c) => c.setHSL(0.28 + hash(it[0] | 0, it[1] | 0, 4) * 0.06, 0.25, 0.65 + hash(it[1] | 0, it[0] | 0, 5) * 0.3));
     inst(GEO.palmT, MAT.palmT, trees[2], treeP); inst(GEO.palm, MAT.palm, trees[2], treeP);
     const lampP = (it, v, e, sc) => { v.set(it[0], 0.16, it[1]); e.set(0, it[2], 0); sc.setScalar(1); };
     inst(GEO.lampPole, MAT.lampPole, lamps, lampP); const lh = inst(GEO.lampHead, MAT.lampHead, lamps, lampP); if (lh) lh.castShadow = false;
+    const lp = inst(GEO.pool, MAT.pool, lamps, (it, v, e, sc) => { v.set(it[0] + Math.sin(it[2]) * 2.6, 0.2, it[1] + Math.cos(it[2]) * 2.6); e.set(0, 0, 0); sc.setScalar(1); }); if (lp) { lp.castShadow = false; lp.receiveShadow = false; lp.renderOrder = 2; }
     const carP = (it, v, e, sc) => { v.set(it[0], 0.17, it[1]); e.set(0, it[2], 0); sc.setScalar(1); };
     inst(GEO.carBody, MAT.carBody, cars, carP, (it, c) => c.set(it[3])); inst(GEO.carDark, MAT.carDark, cars, carP);
+    if (GEO.real) { inst(GEO.carRoof, MAT.carBody, cars, carP, (it, c) => c.set(it[3])); inst(GEO.carGlass, MAT.carGlass, cars, carP); }
     inst(GEO.bench, MAT.bench, benches, (it, v, e, sc) => { v.set(it[0], 0.17, it[1]); e.set(0, it[2], 0); sc.setScalar(1); });
     return g;
   }
 
+  // a soft dark band on the ground round a building, like the shadow real walls make
+  function aoRing(bk, x0, z0, x1, z1, y = 0.182, wd = 1.8) {
+    const a = bk('ao');
+    a.quad([x0 - wd, y, z0 - wd], [x0 - wd, y, z1 + wd], [x0, y, z1], [x0, y, z0], [0, 1, 0], [0.5, 1, 0.5, 1, 0.5, 0, 0.5, 0]);
+    a.quad([x1, y, z0], [x1, y, z1], [x1 + wd, y, z1 + wd], [x1 + wd, y, z0 - wd], [0, 1, 0], [0.5, 0, 0.5, 0, 0.5, 1, 0.5, 1]);
+    a.quad([x0 - wd, y, z1 + wd], [x1 + wd, y, z1 + wd], [x1, y, z1], [x0, y, z1], [0, 1, 0], [0.5, 1, 0.5, 1, 0.5, 0, 0.5, 0]);
+    a.quad([x0, y, z0], [x1, y, z0], [x1 + wd, y, z0 - wd], [x0 - wd, y, z0 - wd], [0, 1, 0], [0.5, 0, 0.5, 0, 0.5, 1, 0.5, 1]);
+  }
   // one building or object into the buckets
   function buildThing(b, bk, B) {
     const { x, z, w, d, h } = b, hw = w / 2, hd = d / 2;
+    if (b.k !== 'container' && b.k !== 'silo' && !b.nocol && w > 3) aoRing(bk, x - hw, z - hd, x + hw, z + hd, b.k === 'house' ? 0.172 : 0.182, b.k === 'house' ? 1.2 : 1.8);
     if (b.k === 'tower') {
       const BASE = 4.6, r = rng(Math.floor(b.seed * 1e9)), tall = h > 34, mid = h > 20, fk = 'fac' + b.s;
       let y = 0.16;
       if (b.shop) {
         const sg = bk('shopGlass'), sf = bk('shopFrame');
-        boxC(sg, x, y + 0.4, z, w - 0.5, BASE - 1.4, d - 0.5, 0);
+        boxC(sg, x, y + 0.4, z, w - 0.5, BASE - 1.4, d - 0.5, 'face');
         boxC(sf, x, y, z, w, 0.4, d, 0); boxC(sf, x, y + BASE - 1, z, w, 1, d, 0);
         for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) boxC(sf, x + sx * (hw - 0.25), y, z + sz * (hd - 0.25), 0.5, BASE, 0.5, 0);
         for (let q = -2; q <= 2; q++) { boxC(sf, x + q * w / 6, y + 0.4, z, 0.12, BASE - 1.4, d + 0.02, 0); boxC(sf, x, y + 0.4, z + q * d / 6, w + 0.02, BASE - 1.4, 0.12, 0); }
@@ -559,7 +633,11 @@
     const rp = window.LSPDriveRP, day = rp && rp.dayF != null ? rp.dayF : 1, R = window.LSPDriveReal && LSPDriveReal.R, wet = R ? Math.min(1, R.rain || 0) : 0;
     const glow = Math.max(0, Math.min(1, (0.55 - day) * 2.5)) + wet * 0.25;
     for (const m of MAT.fac) m.emissiveIntensity = glow * 1.15;
+    MAT.hglass.emissiveIntensity = glow * 0.55;
     MAT.lampHead.emissiveIntensity = 0.6 + glow * 2.4;
+    const pool = Math.max(0, Math.min(1, (0.5 - day) * 3)); MAT.pool.opacity = pool * 0.9; MAT.pool.visible = pool > 0.02;
+    // wet streets shine in the rain
+    MAT.road.roughness = 1 - wet * 0.55; MAT.walk.roughness = 0.95 - wet * 0.45; MAT.asphalt.roughness = 0.92 - wet * 0.5;
     if (scene.fog) W.mtnMat.color.copy(scene.fog.color).multiplyScalar(day < 0.3 ? 0.8 : 1);
     if (camera && W.mtn) W.mtn.position.set(camera.position.x, camera.position.y, camera.position.z);
     if (W.foam) W.foam.material.opacity = 0.4 + Math.sin(performance.now() / 900) * 0.15;

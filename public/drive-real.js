@@ -33,12 +33,18 @@
           gl_FragColor = vec4(c, 1.0); }` });
     R.dome = new T.Mesh(g, m); R.dome.renderOrder = -10; R.dome.frustumCulled = false; C.scene.add(R.dome);
     C.scene.background = null;
-    // soft clouds drifting overhead
-    const tex = C.canvasTex(256, 128, (c, w, h) => { c.clearRect(0, 0, w, h); for (let i = 0; i < 26; i++) { const x = rnd(40, w - 40), y = rnd(40, h - 30), r = rnd(18, 42), gr = c.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } });
-    tex.wrapS = tex.wrapT = T.ClampToEdgeWrapping;
-    R.cloudM = new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, fog: false, opacity: 0.9 });
+    // soft clouds drifting overhead: puffy heaps with soft edges all round (no hard rectangle edges)
+    const cloudTex = (seed) => C.canvasTex(512, 256, (c, w, h) => {
+      c.clearRect(0, 0, w, h); let sd = seed; const rr = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+      for (let i = 0; i < 90; i++) { const a = rr() * 6.283, d = Math.sqrt(rr()), x = w / 2 + Math.cos(a) * d * 190, y = h / 2 + Math.sin(a) * d * 70 - (1 - d) * 18, r = 18 + rr() * 46 * (1.2 - d), gr = c.createRadialGradient(x, y, 0, x, y, r), sh = 228 + Math.round(rr() * 27);
+        gr.addColorStop(0, `rgba(${sh},${sh},${Math.min(255, sh + 6)},${0.35 + rr() * 0.4})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
+      // fade everything out towards the edge of an ellipse so no straight edge is ever seen
+      c.globalCompositeOperation = 'destination-in'; c.save(); c.translate(w / 2, h / 2); c.scale(1, 0.48); const fall = c.createRadialGradient(0, 0, 0, 0, 0, w / 2); fall.addColorStop(0, 'rgba(0,0,0,1)'); fall.addColorStop(0.62, 'rgba(0,0,0,0.85)'); fall.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = fall; c.fillRect(-w / 2, -h, w, h * 2); c.restore();
+    });
+    R.cloudMs = [11, 23, 37].map((sd) => { const t = cloudTex(sd); t.wrapS = t.wrapT = T.ClampToEdgeWrapping; return new T.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, fog: false, opacity: 0.9 }); });
+    R.cloudM = R.cloudMs[0];
     R.clouds = new T.Group(); C.scene.add(R.clouds);
-    for (let i = 0; i < 26; i++) { const p = new T.Mesh(new T.PlaneGeometry(1, 0.5), R.cloudM); p.rotation.x = Math.PI / 2; const s = rnd(140, 320); p.scale.set(s, s, 1); p.position.set(rnd(-900, 900), rnd(210, 280), rnd(-900, 900)); p.rotation.z = rnd(0, 6); R.clouds.add(p); }
+    for (let i = 0; i < 34; i++) { const p = new T.Mesh(new T.PlaneGeometry(1, 0.5), R.cloudMs[i % 3]); p.rotation.x = Math.PI / 2; const s = rnd(180, 420); p.scale.set(s, s, 1); p.position.set(rnd(-900, 900), rnd(260, 360), rnd(-900, 900)); p.rotation.z = rnd(0, 6); R.clouds.add(p); }
   }
   // reflections: a small picture of the sky that cars, glass and puddles reflect
   function envMaps() {
@@ -144,9 +150,18 @@
   const SKINS = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac', '#a0673d'];
   function blockPath(bx, bz) { const x0 = C.RX(bx) + C.HALF + 1.4, z0 = C.RX(bz) + C.HALF + 1.4, s = C.CELL - C.ROAD - 2.8; return { x0, z0, s }; }
   function pedPos(p) { const { x0, z0, s } = blockPath(p.bx, p.bz), u = ((p.u % (4 * s)) + 4 * s) % (4 * s); if (u < s) return [x0 + u, z0, 0]; if (u < 2 * s) return [x0 + s, z0 + u - s, 1]; if (u < 3 * s) return [x0 + s - (u - 2 * s), z0 + s, 2]; return [x0, z0 + s - (u - 3 * s), 3]; }
+  // people walk round the pavement of a block near you: downtown or anywhere on the island with pavements
+  function walkable(bx, bz) {
+    if (bx >= 0 && bx < C.NB && bz >= 0 && bz < C.NB) return !C.PARKS.includes(bx + ',' + bz);
+    const B = window.LSPDriveWorld && LSPDriveWorld.blocks && LSPDriveWorld.blocks.get(bx + ',' + bz); return !!(B && B.walk);
+  }
   function placePed(p, near) {
-    const me = near; let bx, bz, tries = 0;
-    do { bx = Math.floor(rnd(0, C.NB)); bz = Math.floor(rnd(0, C.NB)); if (me) { const cbx = Math.floor((me.x - C.RX(0)) / C.CELL), cbz = Math.floor((me.z - C.RX(0)) / C.CELL); bx = Math.max(0, Math.min(C.NB - 1, cbx + Math.round(rnd(-1.5, 1.5)))); bz = Math.max(0, Math.min(C.NB - 1, cbz + Math.round(rnd(-1.5, 1.5)))); } } while (C.PARKS.includes(bx + ',' + bz) && tries++ < 8);
+    const me = near; let bx = Math.floor(rnd(0, C.NB)), bz = Math.floor(rnd(0, C.NB));
+    for (let tries = 0; tries < 14; tries++) {
+      let cx = Math.floor(rnd(0, C.NB)), cz = Math.floor(rnd(0, C.NB));
+      if (me) { cx = Math.floor((me.x - C.RX(0)) / C.CELL) + Math.round(rnd(-1.5, 1.5)); cz = Math.floor((me.z - C.RX(0)) / C.CELL) + Math.round(rnd(-1.5, 1.5)); }
+      if (walkable(cx, cz)) { bx = cx; bz = cz; break; }
+    }
     p.bx = bx; p.bz = bz; p.u = rnd(0, 4 * (C.CELL - C.ROAD - 2.8)); p.dir = Math.random() < 0.5 ? 1 : -1; p.sp = rnd(1.1, 1.7); p.down = 0; p.pause = 0;
   }
   function people() {
@@ -316,7 +331,7 @@
     if (R.flash > 0) { U.top.value.lerp(new T.Color('#ffffff'), R.flash * 3); U.hor.value.lerp(new T.Color('#ffffff'), R.flash * 3); }
     C.scene.fog.color.copy(U.hor.value); C.scene.fog.near = 260 - wet * 160; C.scene.fog.far = 1500 - wet * 900;
     C.sun.intensity = (0.3 + 1.9 * day) * (1 - wet * 0.65); C.sun.color.set(day < 0.45 ? '#ffc79a' : '#fff3df');
-    R.cloudM.opacity = 0.75 + wet * 0.25; R.cloudM.color.setScalar(0.35 + day * 0.65 - wet * 0.35);
+    for (const cm of R.cloudMs || [R.cloudM]) { cm.opacity = 0.75 + wet * 0.25; cm.color.setScalar(0.35 + day * 0.65 - wet * 0.35); }
     const inside = window.LSPDriveCity && LSPDriveCity._IN && LSPDriveCity._IN.b;
     const env = inside ? R.envSoft : day < 0.3 ? R.envNight : wet > 0.5 ? R.envRain : R.envDay; if (C.scene.environment !== env) C.scene.environment = env;
     // lit windows and shop fronts after dark
