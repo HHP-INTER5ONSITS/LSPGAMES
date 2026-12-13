@@ -331,15 +331,15 @@
     if (!hair.userData.own) { hair.material = new T.MeshStandardMaterial({ color: L.color, roughness: 0.85 }); hair.userData.own = true; }
     hair.material.color.set(L.color);
     for (const c of hair.children.slice()) { hair.remove(c); c.geometry.dispose(); }
-    hair.visible = L.style !== 'bald'; hair.scale.set(1, 1, 1); hair.position.y = 1.79;
+    const s0 = hair.userData.base || 1, y0 = hair.userData.y0 || 1.79; hair.visible = L.style !== 'bald'; hair.scale.setScalar(s0); hair.position.y = y0;
     const add = (geo, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0) => { const p = new T.Mesh(geo, hair.material); p.position.set(x, y, z); p.scale.set(sx, sy, sz); p.rotation.x = rx; p.castShadow = true; hair.add(p); return p; };
     switch (L.style) {
-      case 'buzz': hair.scale.set(0.99, 0.82, 0.99); hair.position.y = 1.775; break;
+      case 'buzz': hair.scale.set(0.99 * s0, 0.82 * s0, 0.99 * s0); hair.position.y = y0 - 0.012; break;
       case 'long': add(new T.BoxGeometry(0.4, 0.42, 0.12), 0, -0.18, -0.15); add(new T.BoxGeometry(0.08, 0.34, 0.2), -0.19, -0.14, -0.04); add(new T.BoxGeometry(0.08, 0.34, 0.2), 0.19, -0.14, -0.04); break;
       case 'pony': add(new T.CylinderGeometry(0.05, 0.035, 0.32, 8), 0, -0.1, -0.24, 1, 1, 1, 0.5); add(new T.SphereGeometry(0.05, 8, 6), 0, 0.04, -0.21); break;
       case 'bun': add(new T.SphereGeometry(0.1, 12, 8), 0, 0.17, -0.06); break;
       case 'afro': { const g = new T.IcosahedronGeometry(0.27, 2), q = g.attributes.position; for (let k = 0; k < q.count; k++) { const f = 1 + (Math.sin(q.getX(k) * 61) * Math.sin(q.getY(k) * 53) * Math.sin(q.getZ(k) * 47)) * 0.07; q.setXYZ(k, q.getX(k) * f, q.getY(k) * f, q.getZ(k) * f); } g.computeVertexNormals(); add(g, 0, 0.13, -0.09); break; }
-      case 'mohawk': hair.scale.set(0.98, 0.7, 0.98); add(new T.BoxGeometry(0.06, 0.16, 0.34), 0, 0.17, -0.02); break;
+      case 'mohawk': hair.scale.set(0.98 * s0, 0.7 * s0, 0.98 * s0); add(new T.BoxGeometry(0.06, 0.16, 0.34), 0, 0.17, -0.02); break;
       case 'spiky': for (let k = 0; k < 7; k++) { const a = (k / 7) * TAU; add(new T.ConeGeometry(0.045, 0.14, 6), Math.cos(a) * 0.1, 0.15, Math.sin(a) * 0.1 - 0.02); } add(new T.ConeGeometry(0.05, 0.16, 6), 0, 0.2, 0); break;
       case 'curly': for (let k = 0; k < 10; k++) { const a = (k / 10) * TAU; add(new T.SphereGeometry(0.075, 8, 6), Math.cos(a) * 0.17, 0.05 + (k % 2) * 0.05, Math.sin(a) * 0.17 - 0.02); } add(new T.SphereGeometry(0.1, 8, 6), 0, 0.15, 0); break;
       default: break;

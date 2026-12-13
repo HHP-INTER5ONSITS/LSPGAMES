@@ -166,6 +166,20 @@
   // the street-level shop fronts are merged city-wide; hide them while you're indoors
   function showStreet(on) { E.scene.traverse((o) => { if (o.userData && o.userData.streetLevel) o.visible = on; }); }
   // layouts use (u, v) with the door at v = +hd; the room group is turned so that matches the real door side
+  // real floors: wood, parquet, marble, tiles or concrete depending on the kind of building (Poly Haven CC0 photos)
+  const FLOORS = {}, FLOOR_OF = { apartments: 'wood', office: 'wood', 'isl-office': 'wood', cafe: 'wood', 'isl-cafe': 'wood', diner: 'tiles', school: 'wood', salon: 'marble', hotel: 'parquet', 'isl-hotel': 'parquet', party: 'parquet', club: 'parquet', restaurant: 'parquet', 'isl-restaurant': 'parquet', mall: 'marble', megamall: 'marble', hospital: 'tiles', xhp: 'marble', clinic: 'tiles', shop: 'tiles', shopgen: 'tiles', sweets: 'tiles', bakery: 'tiles', pharmacy: 'tiles', officehub: 'wood', volt: 'tiles', boutique: 'parquet', sportpro: 'concrete', toybox: 'tiles', gym: 'concrete', 'isl-gym': 'concrete', den: 'concrete', viper: 'concrete', mafia: 'marble' };
+  // a real tree in a planter (the same leaf-card trees as outside)
+  function mallTree(u, v, y) {
+    const TK = window.LSPDriveWorld && LSPDriveWorld.treeKit && LSPDriveWorld.treeKit(E.T); if (!TK) return;
+    const s = 0.62;
+    for (const [geo, mat] of [[TK.trunk, TK.trunkMat], [TK.crown, TK.leafMat]]) { const m = new E.T.Mesh(geo, mat); m.position.set(u, y, v); m.scale.setScalar(s); m.castShadow = true; m.userData.shared = true; IN.g.add(m); }
+  }
+  function floorMat(type, tint) {
+    const kind = FLOOR_OF[type] || 'tiles', key = kind + tint; if (FLOORS[key]) return FLOORS[key];
+    const T = E.T, ld = new T.TextureLoader(), tex = (f, srgb) => { const x = ld.load('vendor/textures/int_' + kind + '_' + f + '.jpg'); x.wrapS = x.wrapT = T.RepeatWrapping; x.anisotropy = 8; if (srgb) x.colorSpace = T.SRGBColorSpace; return x; };
+    const c = new T.Color('#ffffff').lerp(new T.Color(tint), kind === 'wood' || kind === 'parquet' ? 0.15 : 0.3);
+    return (FLOORS[key] = new T.MeshStandardMaterial({ color: c, map: tex('diff', true), normalMap: tex('nor'), roughnessMap: tex('rough'), roughness: kind === 'marble' ? 0.6 : 1, metalness: 0 }));
+  }
   function enter(b, floor) {
     if (IN.b && IN.b !== b) leaveRoom(); else clearRoom();
     const T = E.T, t = TYPES[b.type], hw = b.w / 2 - 0.3, hd = b.d / 2 - 0.3;
@@ -174,7 +188,8 @@
     if (b.g && b.type !== 'viper') b.g.visible = false; // the outside of the tower would poke into the room
     showStreet(false); // and so would the merged shop floors along the street
     const V2 = IN.V2, Y0 = K.Y0;
-    const fl = new T.Mesh(new T.PlaneGeometry(hw * 2, hd * 2), E.M(t.floor, { roughness: 0.55 })); fl.rotation.x = -Math.PI / 2; fl.position.y = Y0 + 0.01; fl.receiveShadow = true; g.add(fl);
+    const flg = new T.PlaneGeometry(hw * 2, hd * 2), fuv = flg.attributes.uv; for (let i = 0; i < fuv.count; i++) fuv.setXY(i, fuv.getX(i) * hw * 2 / 2.4, fuv.getY(i) * hd * 2 / 2.4);
+    const fl = new T.Mesh(flg, floorMat(b.type, t.floor)); fl.rotation.x = -Math.PI / 2; fl.position.y = Y0 + 0.01; fl.receiveShadow = true; g.add(fl);
     const ce = new T.Mesh(new T.PlaneGeometry(hw * 2, hd * 2), E.M('#f4f1ea', { side: T.DoubleSide, emissive: '#ffffff', emissiveIntensity: b.type === 'den' || b.type === 'viper' ? 0.05 : b.type === 'mall' ? 0.08 : 0.25 })); ce.rotation.x = Math.PI / 2; ce.position.y = Y0 + H_IN; g.add(ce);
     const wm = E.M(t.wall, { roughness: 0.9 });
     for (const [w, d, x, z] of [[hw * 2, 0.2, 0, -hd], [hw * 2, 0.2, 0, hd], [0.2, hd * 2, -hw, 0], [0.2, hd * 2, hw, 0]]) V2.box(w, H_IN, d, wm, x, Y0 + H_IN / 2, z, g, false);
@@ -203,7 +218,7 @@
     if (!IN.g) return;
     for (const o of IN.objs) { const i = K.OBJ.indexOf(o); if (i >= 0) K.OBJ.splice(i, 1); }
     for (const e of IN.en) E.scene.remove(e.m);
-    E.scene.remove(IN.g); IN.g.traverse((o) => o.geometry && o.geometry.dispose());
+    E.scene.remove(IN.g); IN.g.traverse((o) => o.geometry && !o.userData.shared && o.geometry.dispose());
     for (const a of IN.allies || []) E.scene.remove(a.m);
     IN.g = null; IN.en = []; IN.objs = []; IN.cols = []; IN.targets = []; IN.allies = []; IN.tiles = null; IN.dancers = null;
   }
@@ -322,10 +337,9 @@
     if (b.stores) {
       const kc = ['#ff4d8b', '#14c79a', '#2f6bff', '#ffb31a'];
       for (let k = -2; k <= 2; k++) { if (k === 0) continue; const v = k * (hd / 3);
-        solid(2.2, 2.2, 0.6, '#e6e1d6', -4.5, v); V2.cyl(0.12, 0.16, 1.6, '#6b4a2f', -4.5, Y0 + 1.4, v, IN.g, 8); V2.box(1.8, 1.4, 1.8, E.M('#3f8a3a', { roughness: 0.9 }), -4.5, Y0 + 2.6, v, IN.g, false);
-        solid(2.2, 2.2, 0.6, '#e6e1d6', 4.5, v); V2.cyl(0.12, 0.16, 1.6, '#6b4a2f', 4.5, Y0 + 1.4, v, IN.g, 8); V2.box(1.8, 1.4, 1.8, E.M('#3f8a3a', { roughness: 0.9 }), 4.5, Y0 + 2.6, v, IN.g, false);
+        for (const tu of [-4.5, 4.5]) { solid(2.2, 2.2, 0.6, '#e6e1d6', tu, v); mallTree(tu, v, Y0 + 0.6); }
         solid(2.2, 0.7, 0.45, '#8b6b4a', -4.5, v + 2); solid(2.2, 0.7, 0.45, '#8b6b4a', 4.5, v - 2);
-        const c = kc[(k + 2) % 4]; solid(1.8, 1.8, 1.05, c, 0, v + (k > 0 ? 3 : -3)); V2.box(2.2, 0.12, 2.2, E.M(c, { roughness: 0.5 }), 0, Y0 + 2.6, v + (k > 0 ? 3 : -3), IN.g, false); for (const [cu, cv] of [[-0.95, -0.95], [0.95, -0.95], [-0.95, 0.95], [0.95, 0.95]]) V2.box(0.08, 1.5, 0.08, '#c9ced6', cu, Y0 + 1.85, v + (k > 0 ? 3 : -3) + cv, IN.g, false);
+        const c = kc[(k + 2) % 4]; solid(1.8, 1.8, 1.05, '#f2efe9', 0, v + (k > 0 ? 3 : -3)); V2.box(1.82, 0.12, 1.82, E.M(c, { roughness: 0.5 }), 0, Y0 + 1.0, v + (k > 0 ? 3 : -3), IN.g, false); V2.box(2.2, 0.12, 2.2, E.M(c, { roughness: 0.5 }), 0, Y0 + 2.6, v + (k > 0 ? 3 : -3), IN.g, false); for (const [cu, cv] of [[-0.95, -0.95], [0.95, -0.95], [-0.95, 0.95], [0.95, 0.95]]) V2.box(0.08, 1.5, 0.08, '#c9ced6', cu, Y0 + 1.85, v + (k > 0 ? 3 : -3) + cv, IN.g, false);
       }
       for (let k = -3; k <= 3; k++) V2.box(0.05, 1.2, 2.4, E.M(kc[(k + 4) % 4], { emissive: kc[(k + 4) % 4], emissiveIntensity: 0.25 }), 0, Y0 + H_IN - 0.9, k * (hd / 3.5), IN.g, false);
     }

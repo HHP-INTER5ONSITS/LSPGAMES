@@ -671,6 +671,50 @@
     const m = new T.MeshStandardMaterial({ map: tex, roughness: 0.6, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.15 }); BOARDS.set(k, m); return m;
   }
 
+  /* ---------- real grass: clumps of blades on the lawns around you ---------- */
+  const GRASS = { mesh: null, at: null, n: 0 };
+  function grassInit() {
+    const tex = C.canvasTex(256, 256, (g, w, h) => {
+      g.clearRect(0, 0, w, h); const R = rng(4);
+      for (let k = 0; k < 70; k++) {
+        const x = 10 + R() * (w - 20), top = h * (0.25 + R() * 0.45), bend = (R() - 0.5) * 60, wd = 3 + R() * 4, hue = 75 + R() * 35, l = 24 + R() * 20;
+        const gr = g.createLinearGradient(0, h, 0, top); gr.addColorStop(0, `hsl(${hue},40%,${l * 0.8}%)`); gr.addColorStop(1, `hsl(${hue - 10},50%,${l + 12}%)`); g.fillStyle = gr;
+        g.beginPath(); g.moveTo(x - wd, h); g.quadraticCurveTo(x - wd * 0.3 + bend * 0.4, (h + top) / 2, x + bend, top); g.quadraticCurveTo(x + wd * 0.3 + bend * 0.4, (h + top) / 2, x + wd, h); g.closePath(); g.fill();
+      }
+    });
+    tex.wrapS = tex.wrapT = T.ClampToEdgeWrapping;
+    const b = new Bucket();
+    for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI, c = Math.cos(a) * 0.32, sn = Math.sin(a) * 0.32, k0 = b.count; [[-c, 0, -sn, 0, 0], [c, 0, sn, 1, 0], [c, 0.3, sn, 1, 1], [-c, 0.3, -sn, 0, 1]].forEach(([x, y, z, u, v]) => b.vert(x, y, z, 0, 1, 0, u, v)); b.i.push(k0, k0 + 1, k0 + 2, k0, k0 + 2, k0 + 3, k0, k0 + 2, k0 + 1, k0, k0 + 3, k0 + 2); } // both sides, both lit from above
+    const mat = new T.MeshStandardMaterial({ map: tex, alphaTest: 0.5, roughness: 0.9 });
+    // the blades sway a little in the wind
+    mat.onBeforeCompile = (sh) => { sh.uniforms.uT = GRASS.uT = { value: 0 }; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\nvec3 ip = vec3(instanceMatrix[3][0], 0.0, instanceMatrix[3][2]);\n#else\nvec3 ip = vec3(0.0);\n#endif\ntransformed.x += sin(uT * 1.7 + ip.x * 0.35 + ip.z * 0.2) * 0.05 * position.y / 0.3;'); };
+    const MAX = touch ? 2500 : 7000;
+    GRASS.mesh = new T.InstancedMesh(b.geo(), mat, MAX); GRASS.mesh.count = 0; GRASS.mesh.frustumCulled = false; GRASS.mesh.receiveShadow = true; GRASS.max = MAX; scene.add(GRASS.mesh);
+  }
+  function lawnAt(x, z) {
+    const bi = Math.floor((x + 216 - 7) / 72), bj = Math.floor((z + 216 - 7) / 72), B = W.blocks.get(bi + ',' + bj); if (!B) return 0;
+    if (x < B.x0 + 3.2 || x > B.x0 + B.S - 3.2 || z < B.z0 + 3.2 || z > B.z0 + B.S - 3.2) return 0;
+    if (B.ground !== 'lawn' && B.zone !== 'forest') return 0;
+    for (const o of B.b) if (Math.abs(x - o.x) < o.w / 2 + 0.6 && Math.abs(z - o.z) < o.d / 2 + 0.6) return 0;
+    for (const p of B.paths) if (x > p[0] - 0.3 && x < p[2] + 0.3 && z > p[1] - 0.3 && z < p[3] + 0.3) return 0;
+    if (B.pond && Math.hypot(x - B.pond[0], z - B.pond[1]) < B.pond[2] + 0.5) return 0;
+    return B.zone === 'forest' ? 0.02 : 0.165;
+  }
+  function grassUpdate(px, pz) {
+    if (!GRASS.mesh) grassInit();
+    if (GRASS.at && Math.hypot(px - GRASS.at[0], pz - GRASS.at[1]) < 7) return;
+    GRASS.at = [px, pz]; const m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), v = new T.Vector3(), sc = new T.Vector3(), c = new T.Color(), R = 34;
+    let n = 0;
+    for (let k = 0; k < GRASS.max * 3 && n < GRASS.max; k++) {
+      const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * R, x = px + Math.cos(a) * r, z = pz + Math.sin(a) * r;
+      if (r > R * 0.6 && Math.random() > (R - r) / (R * 0.4)) continue; // thinner towards the edge, so it fades out
+      const y = lawnAt(x, z); if (!y) continue;
+      const s2 = 0.55 + Math.random() * 0.5; v.set(x, y, z); e.set(0, Math.random() * 6.28, 0); q.setFromEuler(e); sc.set(s2, s2 * (0.8 + Math.random() * 0.5), s2);
+      m4.compose(v, q, sc); GRASS.mesh.setMatrixAt(n, m4); GRASS.mesh.setColorAt(n, c.setHSL(0.22 + Math.random() * 0.06, 0.3, 0.85 + Math.random() * 0.15)); n++;
+    }
+    GRASS.mesh.count = n; GRASS.mesh.instanceMatrix.needsUpdate = true; if (GRASS.mesh.instanceColor) GRASS.mesh.instanceColor.needsUpdate = true;
+  }
+
   /* ---------- the cheap far version of a chunk ---------- */
   const FARCOL = ['#8a4b3c', '#4a3530', '#9a9384', '#c9c7c2', '#55575b', '#c8b394', '#4f7290', '#3c5552'];
   function farMesh(ch) {
@@ -714,6 +758,8 @@
       const r = building.job.next();
       if (r.done) { const g = r.value; scene.add(g); building.near = g; building.job = null; if (building.far) building.far.visible = false; W._order = W._order.filter((c) => c !== building); building = null; }
     }
+    if (frameN % 15 === 0) grassUpdate(px, pz);
+    if (GRASS.uT) GRASS.uT.value = performance.now() / 1000;
     if (frameN % 20 === 0) {
       const dname = districtOf(px, pz);
       if (dname !== W.curDistrict) { const first = !W.curDistrict; W.curDistrict = dname; if (!first) showDistrict(dname); }

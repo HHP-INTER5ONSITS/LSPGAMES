@@ -52,11 +52,30 @@
   const hour = () => Math.floor(S.time / 60), clockTxt = (t) => { const tt = t == null ? S.time : t, h = Math.floor(tt / 60), m = Math.floor(tt % 60); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
 
   /* A tiny version of the 3D helpers LSP Life uses, built on LSP Drive's own. */
+  // furniture with softly rounded edges instead of sharp boxes: catches the light like real things do
+  const RB = new Map();
+  function rbox(w, h, d) {
+    const key = w.toFixed(2) + ',' + h.toFixed(2) + ',' + d.toFixed(2); if (RB.has(key)) return RB.get(key);
+    const T = E.T, g = new T.BoxGeometry(w, h, d, 3, 3, 3), pos = g.attributes.position, nor = g.attributes.normal, H3 = [w / 2, h / 2, d / 2];
+    const r = Math.min(0.045, Math.min(w, h, d) * 0.22), p = [0, 0, 0], q = [0, 0, 0], n = [0, 0, 0];
+    for (let i = 0; i < pos.count; i++) {
+      p[0] = pos.getX(i); p[1] = pos.getY(i); p[2] = pos.getZ(i);
+      for (let a = 0; a < 3; a++) { const hh = H3[a], t = p[a] / hh; if (Math.abs(Math.abs(t) - 1 / 3) < 1e-3) p[a] = Math.sign(t) * (hh - r); q[a] = Math.max(-(hh - r), Math.min(hh - r, p[a])); n[a] = p[a] - q[a]; }
+      const l = Math.hypot(n[0], n[1], n[2]);
+      if (l > 1e-6) { for (let a = 0; a < 3; a++) { n[a] /= l; p[a] = q[a] + n[a] * r; } nor.setXYZ(i, n[0], n[1], n[2]); }
+      pos.setXYZ(i, p[0], p[1], p[2]);
+    }
+    RB.set(key, g); return g;
+  }
   function adapter(root) {
     const T = E.T, M = (c, o) => (typeof c === 'string' ? E.M(c, o) : c);
     return {
       T, M: (c, o) => E.M(c, o),
-      box: (w, h, d, mat, x = 0, y = 0, z = 0, parent, shadow = true) => E.box(w, h, d, M(mat), x, y, z, parent || root, shadow),
+      box: (w, h, d, mat, x = 0, y = 0, z = 0, parent, shadow = true) => {
+        const mn = Math.min(w, h, d), mx = Math.max(w, h, d);
+        if (mn < 0.06 || mx > 7) return E.box(w, h, d, M(mat), x, y, z, parent || root, shadow);
+        const m = new T.Mesh(rbox(w, h, d), M(mat)); m.position.set(x, y, z); m.castShadow = shadow; m.receiveShadow = true; (parent || root).add(m); return m;
+      },
       cyl: (r1, r2, h, mat, x = 0, y = 0, z = 0, parent, seg = 16) => { const m = new T.Mesh(new T.CylinderGeometry(r1, r2, h, seg), M(mat)); m.position.set(x, y, z); m.castShadow = true; (parent || root).add(m); return m; },
       sprite: (text, sx, sy, bg, fg = '#fff') => { const s = E.textSprite(text, bg || null, fg, sx, sy, bg ? undefined : '400 360px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif'); root.add(s); return s; },
     };

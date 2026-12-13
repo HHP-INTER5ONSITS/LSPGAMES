@@ -384,47 +384,72 @@
   const GLASS = () => M('#1a2633', { metalness: 0.6, roughness: 0.05, transparent: true, opacity: 0.72 });
   // People: rounded bodies with hair, eyes, hands and shoes. The joints (legs, arms) are the
   // same pivots as before so every animation in the game keeps working.
+  // people: real proportions (a head about 1/7.5 of their height), bending knees and elbows, a face
   const PG = {}; const pg = () => {
     if (PG.torso) return PG;
-    PG.torso = new T.CapsuleGeometry(0.22, 0.3, 4, 12); PG.torso.scale(1.18, 1, 0.72);
-    PG.hips = new T.CapsuleGeometry(0.2, 0.06, 4, 10); PG.hips.scale(1.15, 1, 0.75);
-    PG.leg = new T.CapsuleGeometry(0.1, 0.62, 4, 8); PG.leg.translate(0, -0.42, 0);
-    PG.shoe = new T.BoxGeometry(0.17, 0.11, 0.3); PG.shoe.translate(0, -0.84, 0.05);
-    PG.arm = new T.CapsuleGeometry(0.082, 0.44, 4, 8); PG.arm.translate(0, -0.29, 0);
-    PG.hand = new T.SphereGeometry(0.075, 10, 8); PG.hand.translate(0, -0.6, 0);
-    PG.neck = new T.CylinderGeometry(0.08, 0.09, 0.14, 10);
-    PG.head = new T.SphereGeometry(0.2, 18, 14); PG.head.scale(0.95, 1.05, 1);
-    PG.hair = new T.SphereGeometry(0.212, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.52); PG.hair.scale(0.97, 1.06, 1.03);
-    PG.eye = new T.SphereGeometry(0.028, 8, 6); PG.nose = new T.SphereGeometry(0.03, 8, 6); PG.nose.scale(0.8, 1, 1.2);
-    PG.ear = new T.SphereGeometry(0.045, 8, 6); PG.ear.scale(0.5, 1, 0.8);
-    PG.cap = new T.CylinderGeometry(0.215, 0.215, 0.12, 18); PG.brim = new T.BoxGeometry(0.3, 0.03, 0.18);
+    PG.torso = new T.CapsuleGeometry(0.15, 0.27, 6, 16); PG.torso.scale(1.28, 1, 0.66);
+    PG.chest = new T.SphereGeometry(0.16, 16, 10); PG.chest.scale(1.25, 0.7, 0.72);
+    PG.hips = new T.CapsuleGeometry(0.135, 0.05, 4, 14); PG.hips.scale(1.2, 1, 0.8);
+    PG.thigh = new T.CapsuleGeometry(0.074, 0.32, 4, 12); PG.thigh.translate(0, -0.21, 0);
+    PG.shin = new T.CapsuleGeometry(0.057, 0.33, 4, 12); PG.shin.translate(0, -0.21, 0);
+    PG.shoe = new T.SphereGeometry(0.07, 14, 10); PG.shoe.scale(0.78, 0.6, 1.95); PG.shoe.translate(0, -0.435, 0.045);
+    PG.upper = new T.CapsuleGeometry(0.05, 0.2, 4, 10); PG.upper.translate(0, -0.14, 0);
+    PG.fore = new T.CapsuleGeometry(0.041, 0.19, 4, 10); PG.fore.translate(0, -0.13, 0);
+    PG.hand = new T.SphereGeometry(0.046, 10, 8); PG.hand.scale(0.75, 1.25, 0.5); PG.hand.translate(0, -0.31, 0.005);
+    PG.neck = new T.CylinderGeometry(0.046, 0.054, 0.12, 12);
+    PG.head = new T.SphereGeometry(0.115, 24, 18); PG.head.scale(0.9, 1.1, 1.0);
+    PG.jaw = new T.SphereGeometry(0.085, 16, 10); PG.jaw.scale(1, 0.8, 1.05);
+    PG.hair = new T.SphereGeometry(0.212, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.52); PG.hair.scale(0.97, 1.06, 1.03);
+    PG.white = new T.SphereGeometry(0.017, 10, 8); PG.white.scale(1.2, 0.8, 0.6); PG.iris = new T.SphereGeometry(0.0095, 8, 6);
+    PG.brow = new T.BoxGeometry(0.036, 0.007, 0.008); PG.nose = new T.ConeGeometry(0.016, 0.042, 8); PG.nose.rotateX(-1.25);
+    PG.mouth = new T.BoxGeometry(0.038, 0.008, 0.006); PG.ear = new T.SphereGeometry(0.026, 8, 6); PG.ear.scale(0.45, 1, 0.75);
+    PG.cap = new T.CylinderGeometry(0.125, 0.125, 0.07, 20); PG.brim = new T.BoxGeometry(0.17, 0.015, 0.1);
     return PG;
   };
   const HAIR = ['#1b1210', '#2b1b12', '#4a2f1d', '#6b4a2f', '#a07040', '#151515', '#3a2a22', '#c8a26a'];
+  const SHOES = ['#1b1d22', '#f2f2f2', '#5b4330', '#2b2f36', '#8a1c22'];
   function person(shirt, pants, skin, hat) {
-    const G0 = pg(), g = new T.Group(), sk = M(skin || '#f1c27d', { roughness: 0.6 }), pm = M(pants || '#2d3a5c', { roughness: 0.8 }), sm = M(shirt || '#2f6bff', { roughness: 0.75 });
+    const G0 = pg(), g = new T.Group(), sk = M(skin || '#f1c27d', { roughness: 0.55 }), pm = M(pants || '#2d3a5c', { roughness: 0.85 }), sm = M(shirt || '#2f6bff', { roughness: 0.8 });
+    const seed = Math.abs([...String(shirt) + String(skin) + String(pants)].reduce((a, c) => a * 31 + c.charCodeAt(0), 7));
     const mesh = (geo, mat, x, y, z, parent) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; (parent || g).add(m); return m; };
-    const shoeM = M('#1b1d22', { roughness: 0.5 }), hairM = M(HAIR[Math.abs([...String(shirt) + String(skin)].reduce((a, c) => a * 31 + c.charCodeAt(0), 7)) % HAIR.length], { roughness: 0.9 });
-    const leg = (x) => { const p = new T.Group(); p.position.set(x, 0.9, 0); mesh(G0.leg, pm, 0, 0, 0, p); mesh(G0.shoe, shoeM, 0, 0, 0, p); g.add(p); return p; };
-    const arm = (x) => { const p = new T.Group(); p.position.set(x, 1.47, 0); mesh(G0.arm, sm, 0, 0, 0, p); mesh(G0.hand, sk, 0, 0, 0, p); g.add(p); return p; };
-    g.userData.legs = [leg(-0.12), leg(0.12)]; g.userData.arms = [arm(-0.33), arm(0.33)];
-    mesh(G0.hips, pm, 0, 0.95, 0); mesh(G0.torso, sm, 0, 1.24, 0); mesh(G0.neck, sk, 0, 1.55, 0);
-    const head = mesh(G0.head, sk, 0, 1.76, 0.01);
-    g.userData.hair = mesh(G0.hair, hairM, 0, 1.79, -0.005);
-    const eyeM = M('#16181f', { roughness: 0.3 }); mesh(G0.eye, eyeM, -0.07, 1.79, 0.18).castShadow = false; mesh(G0.eye, eyeM, 0.07, 1.79, 0.18).castShadow = false;
-    mesh(G0.nose, sk, 0, 1.74, 0.2).castShadow = false; mesh(G0.ear, sk, -0.195, 1.76, 0, null).castShadow = false; mesh(G0.ear, sk, 0.195, 1.76, 0).castShadow = false;
-    box(0.09, 0.018, 0.01, M('#9a4a3a'), 0, 1.68, 0.19, g, false);
-    if (hat) { const hm = M(hat); mesh(G0.cap, hm, 0, 1.93, 0); mesh(G0.brim, hm, 0, 1.885, 0.16); }
+    const shoeM = M(SHOES[seed % SHOES.length], { roughness: 0.45 }), hc = HAIR[seed % HAIR.length], hairM = M(hc, { roughness: 0.85 }), long = seed % 2 === 0;
+    // legs: a hip pivot (what the game swings) with a knee that bends by itself
+    const leg = (x) => {
+      const p = new T.Group(); p.position.set(x, 0.93, 0); const th = mesh(G0.thigh, pm, 0, 0, 0, p);
+      const knee = new T.Group(); knee.position.set(0, -0.44, 0); p.add(knee); mesh(G0.shin, pm, 0, 0, 0, knee); mesh(G0.shoe, shoeM, 0, 0, 0, knee);
+      th.onBeforeRender = () => { const r = p.rotation.x; knee.rotation.x = r < -0.9 ? -r : Math.max(0, r) * 1.25 + Math.min(0.25, Math.abs(r) * 0.5); };
+      g.add(p); return p;
+    };
+    // arms: a shoulder pivot with an elbow
+    const arm = (x) => {
+      const p = new T.Group(); p.position.set(x, 1.47, 0); const up = mesh(G0.upper, sm, 0, 0, 0, p);
+      const el = new T.Group(); el.position.set(0, -0.29, 0); p.add(el); mesh(G0.fore, long ? sm : sk, 0, 0, 0, el); mesh(G0.hand, sk, 0, 0, 0, el);
+      up.onBeforeRender = () => { const r = p.rotation.x; el.rotation.x = r < -0.8 ? -0.12 : -0.14 - Math.max(0, -r) * 0.55; };
+      g.add(p); return p;
+    };
+    g.userData.legs = [leg(-0.092), leg(0.092)]; g.userData.arms = [arm(-0.205), arm(0.205)];
+    mesh(G0.hips, pm, 0, 0.98, 0); mesh(G0.torso, sm, 0, 1.27, 0); mesh(G0.chest, sm, 0, 1.4, 0.012); mesh(G0.neck, sk, 0, 1.57, 0.005);
+    const head = mesh(G0.head, sk, 0, 1.715, 0.012); mesh(G0.jaw, sk, 0, 1.665, 0.03);
+    // hair uses the hairstyle shapes at 0.58 scale, so the salon styles still fit
+    const hair = mesh(G0.hair, hairM, 0, 1.738, 0.004); hair.scale.setScalar(0.58); hair.userData.base = 0.58; hair.userData.y0 = 1.738; g.userData.hair = hair;
+    const white = M('#f4f1ea', { roughness: 0.3 }), iris = M(['#3a2416', '#1f4e8c', '#2f6b4f', '#16181f'][seed % 4], { roughness: 0.2 }), browM = M(hc, { roughness: 0.9 });
+    for (const sx of [-1, 1]) {
+      mesh(G0.white, white, sx * 0.04, 1.722, 0.097).castShadow = false; mesh(G0.iris, iris, sx * 0.04, 1.722, 0.105).castShadow = false;
+      const b = mesh(G0.brow, browM, sx * 0.041, 1.748, 0.103); b.rotation.z = sx * -0.12; b.castShadow = false;
+      mesh(G0.ear, sk, sx * 0.103, 1.715, 0.005).castShadow = false;
+    }
+    mesh(G0.nose, sk, 0, 1.698, 0.118).castShadow = false; mesh(G0.mouth, M('#a5584a', { roughness: 0.6 }), 0, 1.664, 0.104).castShadow = false;
+    if (hat) { const hm = M(hat); mesh(G0.cap, hm, 0, 1.8, 0); mesh(G0.brim, hm, 0, 1.775, 0.1); }
     g.userData.head = head;
     return g;
   }
   // Seated driver: torso and head only (legs are hidden under the dash).
   function seated(shirt, skin, helmet) {
     const G0 = pg(), g = new T.Group(), add = (geo, mat, y, z) => { const m = new T.Mesh(geo, mat); m.position.set(0, y, z || 0); g.add(m); return m; };
-    add(G0.torso, M(shirt || '#2f6bff'), 0.27).scale.setScalar(0.9);
-    add(G0.head, M(skin || '#f1c27d'), 0.7, 0.02).scale.setScalar(0.85);
-    if (helmet) add(G0.head, M(helmet, { metalness: 0.3, roughness: 0.3 }), 0.72, 0.01).scale.setScalar(0.98);
-    else add(G0.hair, M('#2b1b12'), 0.72, 0.01).scale.setScalar(0.85);
+    add(G0.torso, M(shirt || '#2f6bff'), 0.3).scale.setScalar(0.95); add(G0.neck, M(skin || '#f1c27d'), 0.58);
+    add(G0.head, M(skin || '#f1c27d'), 0.71, 0.02);
+    if (helmet) add(G0.head, M(helmet, { metalness: 0.3, roughness: 0.3 }), 0.73, 0.01).scale.setScalar(1.18);
+    else add(G0.hair, M('#2b1b12'), 0.735, 0.01).scale.setScalar(0.58);
     return g;
   }
   // Car bodies: a real side profile (bumpers, hood, windscreen, roof, rear window, boot),
@@ -1309,7 +1334,11 @@
         vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
         fragmentShader: `uniform sampler2D tDiffuse; uniform float vig, sat, warm; varying vec2 vUv;
           void main(){ vec4 c = texture2D(tDiffuse, vUv); float l = dot(c.rgb, vec3(0.299,0.587,0.114)); c.rgb = mix(vec3(l), c.rgb, sat);
-            c.rgb += vec3(warm, warm * 0.4, -warm); vec2 d = vUv - 0.5; c.rgb *= 1.0 - vig * dot(d, d) * 2.2; gl_FragColor = c; }` });
+            c.rgb += vec3(warm, warm * 0.4, -warm);
+            // film look: cool shadows, warm highlights and a gentle S-curve
+            c.rgb += mix(vec3(-0.008, 0.0, 0.02), vec3(0.025, 0.01, -0.018), smoothstep(0.2, 0.8, l));
+            vec3 s = clamp(c.rgb, 0.0, 1.0); c.rgb = mix(c.rgb, s * s * (3.0 - 2.0 * s), 0.2);
+            vec2 d = vUv - 0.5; c.rgb *= 1.0 - vig * dot(d, d) * 2.2; gl_FragColor = c; }` });
       comp.addPass(new op.OutputPass()); comp.addPass(grade);
       FX.fxaa = new sp.ShaderPass(fx.FXAAShader); FX.fxaa.material.uniforms.resolution.value.set(1 / (w * renderer.getPixelRatio()), 1 / (h * renderer.getPixelRatio())); comp.addPass(FX.fxaa);
       FX.comp = comp;
