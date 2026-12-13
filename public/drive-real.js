@@ -165,7 +165,7 @@
     p.bx = bx; p.bz = bz; p.u = rnd(0, 4 * (C.CELL - C.ROAD - 2.8)); p.dir = Math.random() < 0.5 ? 1 : -1; p.sp = rnd(1.1, 1.7); p.down = 0; p.pause = 0;
   }
   function people() {
-    const n = touch() ? 12 : 26;
+    const n = touch() ? 18 : 44;
     for (let k = 0; k < n; k++) {
       const m = C.person(SHIRTS[k % SHIRTS.length], PANTS[k % PANTS.length], SKINS[(k * 7) % SKINS.length], k % 5 === 0 ? ['#16203d', '#d61f30', '#f2f2f2'][k % 3] : undefined);
       if (k % 4 === 0) C.box(0.32, 0.4, 0.16, C.M(['#6b4a2f', '#16203d', '#d61f30'][k % 3]), 0, 1.25, -0.2, m, false); // backpack

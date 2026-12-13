@@ -147,6 +147,41 @@
     if (d < 1050) return q < 0.07 ? 'park' : q < 0.1 ? 'lot' : q < 0.32 ? 'sub' : 'mid';
     return q < 0.08 ? 'park' : q < 0.13 ? 'mid' : 'sub';
   }
+  // every part of the island has a name; you see it on road banners and when you drive in
+  function districtOf(x, z) {
+    if (x > -223 && x < 332 && z > -223 && z < 472) return 'LSP City Centre';
+    const d = Math.hypot(x - 50, z - 60);
+    if (x < -1250 && z < -700) return 'Whispering Pines';
+    if (z > 1250 && x < -450) return 'Green Acres';
+    if (z > 1100 && x >= -450) return 'Port District';
+    if (x > 1650) return 'Palm Bay';
+    if (d < 640) return 'Midtown';
+    if (d < 1050) return 'Uptown';
+    return x < 0 ? (z < 0 ? 'Oakwood' : 'Westbrook') : z < 0 ? 'Sunnyvale' : 'Riverside';
+  }
+  W.districtOf = districtOf;
+  const DCOL = { 'LSP City Centre': '#d61f30', Midtown: '#2f6bff', Uptown: '#6a3fa0', 'Whispering Pines': '#2f6b4f', 'Green Acres': '#8a6a1f', 'Port District': '#5a6472', 'Palm Bay': '#0f9bb5', Oakwood: '#7a5a3c', Westbrook: '#14a06e', Sunnyvale: '#e08a00', Riverside: '#1f6fbf' };
+  // the important buildings you can walk into, named after where they are
+  const ENTER_NAMES = {
+    hotel: ['Grand Hotel', 'Plaza Hotel', 'Suites', 'Inn', 'Royal Hotel', 'Skyline Hotel'],
+    office: ['Nova Corp', 'Bluepeak Tech', 'Summit Finance', 'Orbit Media', 'Atlas Insurance', 'Pixel Labs', 'Harbor Logistics', 'Zenith Bank HQ', 'Maple Law', 'Brightside Energy'],
+    cafe: ['Bean There Café', 'Morning Brew', 'Daily Grind', 'The Cosy Cup', 'Latte Lane'],
+    restaurant: ['Mama Rosa\'s', 'Golden Dragon', 'Taco Fiesta', 'Steak House', 'Curry Palace', 'Ocean Grill', 'Burger Barn'],
+    gym: ['Iron Gym', 'FitLife', 'Power House Gym', 'Flex Studio'],
+    shop: [['Electronics', '🔌', 'Gadget World'], ['Fashion', '👗', 'Style Avenue'], ['Sports', '⚽', 'Sports Direct'], ['Toys & games', '🧸', 'Toy Town'], ['Books & office', '📚', 'Book Nook'], ['Home', '🛋️', 'Home Plus'], ['Beauty & care', '💄', 'Beauty Bar'], ['Groceries', '🛒', 'Corner Market'], ['Car & travel', '🧳', 'Travel Hub']],
+  };
+  function planEnter(B, r2) {
+    const towers = B.b.filter((b) => b.k === 'tower'); if (!towers.length) return;
+    const z = B.zone, chance = z === 'city' ? 0.5 : z === 'beach' ? 0.6 : 0.35;
+    if (r2() > chance) return;
+    const b = towers[Math.floor(r2() * towers.length)], dist = districtOf(B.cx, B.cz), q = r2();
+    let kind = z === 'beach' ? (q < 0.55 ? 'hotel' : q < 0.8 ? 'restaurant' : 'cafe') : q < 0.34 ? 'shop' : q < 0.56 ? 'office' : q < 0.7 ? 'hotel' : q < 0.82 ? 'cafe' : q < 0.94 ? 'restaurant' : 'gym';
+    if (kind === 'office' && b.h < 15) kind = 'shop';
+    b.shop = true;
+    if (kind === 'shop') { const [cat, icon, n] = ENTER_NAMES.shop[Math.floor(r2() * ENTER_NAMES.shop.length)]; b.enter = { kind, cat, icon, name: `${n} ${dist}` }; }
+    else { const list = ENTER_NAMES[kind], n = list[Math.floor(r2() * list.length)]; b.enter = { kind, icon: { hotel: '🏨', office: '🏢', cafe: '☕', restaurant: '🍽️', gym: '🏋️' }[kind], name: kind === 'hotel' ? `${dist} ${n}` : kind === 'office' ? n : `${n}` }; }
+    b.enter.dist = dist;
+  }
   const HOUSE_COL = ['#f3efe6', '#e8e2d2', '#dfe7ee', '#c9d7e3', '#f0dcc2', '#d8e4d0', '#e9d3cf', '#bfc9d3', '#f6f1dc', '#d3c4ad', '#a9b9c9', '#e3e0d8'];
   const CAR_COL = ['#f2f3f5', '#c9ccd3', '#15171c', '#8a1c22', '#1f4e8c', '#5a6472', '#7d5a3c', '#2f6b4f', '#e3d3b4', '#b8bcc4', '#2b2f36'];
 
@@ -157,6 +192,10 @@
     const B = { bi, bj, x0, z0, S, cx, cz, zone: zoneOf(cx, cz, r), b: [], t: [], cars: [], walk: true, lamps: true, ground: null, paths: [] };
     const sp = W.SPECIAL.get(bi + ',' + bj);
     if (sp) { sp(B, r, C); return B; }
+    const r2 = rng(Math.floor(hash(bi, bj, 11) * 4294967296));
+    B.district = districtOf(cx, cz);
+    // now and then a block of the suburbs is a school
+    if (B.zone === 'sub' && W.makeSchool && r2() < 0.03) { B.zone = 'plaza'; B.ground = 'concrete'; W.makeSchool(B, `${B.district} School`); return B; }
     const d = Math.hypot(cx - 50, cz - 60), z = B.zone;
     if (z === 'park' || z === 'coast') {
       B.ground = 'lawn';
@@ -182,6 +221,7 @@
         B.b.push({ k: 'tower', x: px, z: pz, w, d: dd, h, s, shop: z !== 'beach' && r() < 0.8, balc: (z === 'beach' || s === 3 || s === 5) && r() < 0.7, seed: r(), faceZ: lz === 0 ? -1 : 1 });
         if (r() < 0.4) B.t.push([px + (r() < 0.5 ? -1 : 1) * (w / 2 + 2.3), pz + (r() - 0.5) * 8, 0.75, z === 'beach' ? 2 : 0]);
       }
+      planEnter(B, r2);
     } else if (z === 'sub') {
       B.ground = 'lawn';
       // two rows of three plots, each house faces its own street
@@ -271,7 +311,7 @@
       dark: S('#26292e', { roughness: 0.7 }), metal: S('#ffffff', { vertexColors: true, roughness: 0.6, metalness: 0.1 }), hedge: S('#2f5528', { roughness: 0.95 }),
       water: S('#2f6f8f', { roughness: 0.05, metalness: 0.4 }), sand: S('#e3cf9e', { roughness: 1 }), path: S('#cfc6b4', { roughness: 0.95 }),
       chimney: S('#8a5a46'), wood: S('#7a5a3c'), container: S('#ffffff', { vertexColors: true, roughness: 0.6, metalness: 0.4 }),
-      far: S('#ffffff', { vertexColors: true, roughness: 0.9 }),
+      far: S('#ffffff', { vertexColors: true, roughness: 0.9 }), gantry: S('#7d8590', { roughness: 0.5, metalness: 0.6 }),
     };
     MAT.ao = new T.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
       map: C.canvasTex(4, 64, (g) => { const gr = g.createLinearGradient(0, 64, 0, 0); gr.addColorStop(0, 'rgba(0,0,0,0.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 64); }) });
@@ -466,8 +506,34 @@
       yield;
     }
     for (const p of ch.palms) trees[2].push(p);
+    // banners over the road where one part of the island meets the next
+    const gant = bk('gantry'); const banners = [];
+    for (let i = ch.i0; i < ch.i0 + CH; i++) for (let j = ch.j0; j < ch.j0 + CH; j++) {
+      if (!okNode(i, j)) continue;
+      for (const [di, dj] of [[1, 0], [0, 1]]) {
+        if (!okNode(i + di, j + dj)) continue;
+        const ax = RX(i), az = RX(j), bx = RX(i + di), bz = RX(j + dj), mx = (ax + bx) / 2, mz = (az + bz) / 2;
+        const A1 = districtOf(ax - dj * 30 - di * 20, az - di * 30 - dj * 20), B1 = districtOf(bx + di * 20, bz + dj * 20);
+        const Ad = districtOf(mx - di * 30, mz - dj * 30), Bd = districtOf(mx + di * 30, mz + dj * 30);
+        if (Ad === Bd) continue;
+        // poles each side of the road, a beam across, and a board facing each way
+        const px = dj ? HALF + 0.6 : 0, pz = di ? HALF + 0.6 : 0;
+        for (const sgn of [-1, 1]) cyl(gant, mx + sgn * px, 0, mz + sgn * pz, 0.18, 7.2, 8);
+        if (di) box(gant, mx - 0.15, 6.4, mz - HALF - 0.6, mx + 0.15, 6.8, mz + HALF + 0.6, 0); else box(gant, mx - HALF - 0.6, 6.4, mz - 0.15, mx + HALF + 0.6, 6.8, mz + 0.15, 0);
+        banners.push([mx, mz, di, Ad, Bd]);
+      }
+    }
     // turn the buckets into meshes
     const g = new T.Group(); g.name = 'chunk'; g.userData.k = ch.ci + ',' + ch.cj;
+    for (const B of ch.blocks) if (B._signs) { for (const [t, x, y, z, c] of B._signs) { const sp = C.textSprite(t, c, '#ffffff', Math.min(9, 2 + t.length * 0.38), 1.25); sp.position.set(x, y, z); sp.userData.own = true; g.add(sp); } B._signs = null; }
+    for (const [mx, mz, di, Ad, Bd] of banners) {
+      // a board seen by drivers going each way: "Welcome to" where they are heading
+      for (const [sgn, to, from] of [[1, Ad, Bd], [-1, Bd, Ad]]) {
+        const m = new T.Mesh(GEO.board || (GEO.board = new T.PlaneGeometry(10.5, 2.1)), boardMat(to, from));
+        m.position.set(mx + (di ? sgn * 0.17 : 0), 5.3, mz + (di ? 0 : sgn * 0.17));
+        m.rotation.y = di ? (sgn > 0 ? Math.PI / 2 : -Math.PI / 2) : sgn > 0 ? 0 : Math.PI; g.add(m);
+      }
+    }
     const matOf = (name) => { if (name.startsWith('fac')) return MAT.fac[+name.slice(3)]; if (name.startsWith('awn')) return MAT.awn[+name.slice(3)]; return MAT[name]; };
     const noShadow = new Set(['road', 'lines', 'walk', 'lawn', 'asphalt', 'bays', 'concrete', 'field', 'forest', 'path', 'water', 'shopGlass', 'ao', 'track', 'turf', 'white']);
     for (const name in k) { const geo = k[name].geo(); if (!geo) continue; const m = new T.Mesh(geo, matOf(name)); m.receiveShadow = true; m.castShadow = !noShadow.has(name); if (name === 'lines' || name === 'bays' || name === 'ao') m.renderOrder = 1; if (name === 'road') m.userData.surface = 'road'; if (name === 'shopGlass' || name === 'shopFrame' || name.startsWith('awn')) m.userData.streetLevel = true; g.add(m); }
@@ -528,6 +594,13 @@
         pw = tw; pd = td; y = top;
       }
       boxC(bk('roof'), x, y, z, pw - 0.3, 0.3, pd - 0.3, 0);
+      if (b.enter) { // a proper entrance: canopy, frame and glass doors, and the name over it
+        const fz = z + b.faceZ * hd;
+        box(bk('shopFrame'), x - 2.1, 0.16, Math.min(fz, fz + b.faceZ * 0.35), x + 2.1, 3.4, Math.max(fz, fz + b.faceZ * 0.35), 0);
+        box(bk('shopGlass'), x - 1.7, 0.2, Math.min(fz + b.faceZ * 0.35, fz + b.faceZ * 0.4), x + 1.7, 3.0, Math.max(fz + b.faceZ * 0.35, fz + b.faceZ * 0.4), 'face');
+        box(bk('trim'), x - 3, 3.45, Math.min(fz, fz + b.faceZ * 2.6), x + 3, 3.7, Math.max(fz, fz + b.faceZ * 2.6), 0);
+        B._signs = B._signs || []; B._signs.push([`${b.enter.icon} ${b.enter.name}`, x, 4.75, fz + b.faceZ * 2.7, DCOL[b.enter.dist] || '#16203d']);
+      }
       for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) boxC(bk('trim'), x + sx * (pw / 2 - 0.15), y, z + sz * (pd / 2 - 0.15), sx ? 0.3 : pw, 1.1, sz ? 0.3 : pd, 0);
       for (let q = 0; q < 1 + Math.floor(r() * 3); q++) boxC(bk('roofGear'), x + (r() - 0.5) * (pw - 5), y + 0.3, z + (r() - 0.5) * (pd - 5), 2.2, 1.3, 1.6, 0);
       if (tall) cyl(bk('roofGear'), x - pw * 0.25, y, z + pd * 0.25, 0.12, 9, 5);
@@ -586,6 +659,18 @@
     } else if (b.k === 'custom' && b.build) b.build(bk, b, B, { box, boxC, flat, gable, cyl, hex });
   }
 
+  const BOARDS = new Map();
+  function boardMat(to, from) {
+    const k = to + '|' + from; if (BOARDS.has(k)) return BOARDS.get(k);
+    const tex = C.canvasTex(1024, 205, (g, w, h) => {
+      g.fillStyle = DCOL[to] || '#16203d'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(8, 8, w - 16, 4); g.fillRect(8, h - 12, w - 16, 4);
+      g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.font = '700 34px system-ui, sans-serif'; g.fillText('WELCOME TO', w / 2, 58);
+      g.font = '900 78px system-ui, sans-serif'; g.fillText(to.toUpperCase(), w / 2, 136);
+      g.font = '600 28px system-ui, sans-serif'; g.globalAlpha = 0.85; g.fillText(`Leaving ${from}`, w / 2, 182);
+    });
+    const m = new T.MeshStandardMaterial({ map: tex, roughness: 0.6, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.15 }); BOARDS.set(k, m); return m;
+  }
+
   /* ---------- the cheap far version of a chunk ---------- */
   const FARCOL = ['#8a4b3c', '#4a3530', '#9a9384', '#c9c7c2', '#55575b', '#c8b394', '#4f7290', '#3c5552'];
   function farMesh(ch) {
@@ -629,6 +714,10 @@
       const r = building.job.next();
       if (r.done) { const g = r.value; scene.add(g); building.near = g; building.job = null; if (building.far) building.far.visible = false; W._order = W._order.filter((c) => c !== building); building = null; }
     }
+    if (frameN % 20 === 0) {
+      const dname = districtOf(px, pz);
+      if (dname !== W.curDistrict) { const first = !W.curDistrict; W.curDistrict = dname; if (!first) showDistrict(dname); }
+    }
     // windows light up at night, far mountains sit in the haze
     const rp = window.LSPDriveRP, day = rp && rp.dayF != null ? rp.dayF : 1, R = window.LSPDriveReal && LSPDriveReal.R, wet = R ? Math.min(1, R.rain || 0) : 0;
     const glow = Math.max(0, Math.min(1, (0.55 - day) * 2.5)) + wet * 0.25;
@@ -644,7 +733,19 @@
   };
   // test hook: build everything around a spot right now
   W.flush = (x, z) => { W._order = null; frameN = 9; for (let k = 0; k < 4000; k++) { W.update(x, z, 0.016); if (!building && !(W._order && W._order.length)) break; } return W.stats(); };
-  function disposeGroup(g) { scene.remove(g); g.traverse((o) => { if (o.geometry && !Object.values(GEO).includes(o.geometry)) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose && o.dispose(); }); }
+  function disposeGroup(g) { scene.remove(g); g.traverse((o) => { if (o.isSprite) { if (o.userData.own) { o.material.map && o.material.map.dispose(); o.material.dispose(); } return; } if (o.geometry && !Object.values(GEO).includes(o.geometry)) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose && o.dispose(); }); }
+  // how tall is whatever is standing here (for helicopters and jets flying low)
+  W.heightAt = (x, z) => {
+    const bi = Math.floor((x + 216 - 7) / 72), bj = Math.floor((z + 216 - 7) / 72), B = W.blocks.get(bi + ',' + bj); if (!B) return 0;
+    let h = 0; for (const b of B.b) if (!b.nocol && Math.abs(x - b.x) < b.w / 2 + 1 && Math.abs(z - b.z) < b.d / 2 + 1) h = Math.max(h, (b.h || 0) + (b.k === 'house' ? 3 : 1)); return h;
+  };
+
+  function showDistrict(name) {
+    let el = document.querySelector('#d-district');
+    if (!el) { el = document.createElement('div'); el.id = 'd-district'; el.style.cssText = 'position:fixed;right:22px;bottom:150px;z-index:40;pointer-events:none;text-align:right;font-family:system-ui,sans-serif;transition:opacity .6s, transform .6s;opacity:0;transform:translateY(10px)'; document.body.appendChild(el); }
+    el.innerHTML = `<div style="font:600 13px system-ui;letter-spacing:.2em;color:#fff;text-shadow:0 2px 6px #000a">NOW ENTERING</div><div style="font:900 34px system-ui;color:#fff;text-shadow:0 3px 10px #000b;border-right:6px solid ${DCOL[name] || '#fff'};padding-right:12px">${name}</div>`;
+    el.style.opacity = '1'; el.style.transform = 'translateY(0)'; clearTimeout(el._t); el._t = setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateY(10px)'; }, 3200);
+  }
 
   /* ---------- the map ---------- */
   W.drawMap = function (g, X, Z) {

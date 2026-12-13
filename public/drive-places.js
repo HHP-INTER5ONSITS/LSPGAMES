@@ -77,16 +77,18 @@
     for (const px of [-20, -14, 14, 20]) H.boxC(bk('trim'), x + px, 0.17, fz + 8, 3, 0.7, 1.4, 0);
   }
   // LSP High School: a brick building, a portico, a flag, a sports field and a school bus
-  W.SPECIAL.set('-2,3', (B) => {
-    B.zone = 'plaza'; B.ground = 'concrete';
+  W.SPECIAL.set('-2,3', (B) => { B.zone = 'plaza'; B.ground = 'concrete'; schoolPlan(B, 'LSP High School'); });
+  // any school campus: used for LSP High and for the schools out in the suburbs
+  function schoolPlan(B, name) {
     const x = B.cx, z = B.z0 + 15, w = 46, d = 18;
     B.b.push({ k: 'custom', x, z, w, d, h: 9.3, col: '#8a4b3c', build: schoolOutside });
     B.b.push({ k: 'custom', x, z: B.z0 + 44, w: 52, d: 24, h: 0.2, col: '#4f9a44', nocol: true, build: fieldOutside });
     B.cols = [[B.x0 + 3, B.z0 + 30.5, B.x0 + B.S - 3, B.z0 + 31.2], [x + 14 - 1.4, z - d / 2 - 9.5, x + 14 + 1.4, z - d / 2 - 9.5 + 11]];
-    B.school = { x, z, w, d };
+    B.school = { x, z, w, d, name };
     for (const tx of [-21, 21]) B.t.push([x + tx, z - d / 2 - 3, 0.8, 0]);
-    SIGNS.push(['LSP HIGH SCHOOL', x, 11.4, z - d / 2 - 0.8, 14, 2, '#7a1f1f', '#ffffff']);
-  });
+    SIGNS.push([name.toUpperCase(), x, 11.4, z - d / 2 - 0.8, Math.max(10, name.length * 0.85), 2, '#7a1f1f', '#ffffff']);
+  }
+  W.makeSchool = schoolPlan;
   function schoolOutside(bk, b, B, H) {
     const { x, z, w, d, h } = b, hw = w / 2, hd = d / 2, fz = z - hd;
     H.box(bk('fac0'), x - hw, 0.17, z - hd, x + hw, h, z + hd, 'fac', null, 1, 0, 0, false, true);
@@ -239,6 +241,86 @@
     A.plant(hw - 0.8, hd - 0.8); A.plant(-hw + 0.8, hd - 0.8);
   }
 
+  /* ---------------- hotels, offices, cafés, restaurants, gyms ---------------- */
+  const MENUS = {
+    cafe: [['☕', 'Latte', 4, { energy: 14 }], ['🥐', 'Croissant', 3, { hunger: 14 }], ['🧁', 'Muffin', 3, { hunger: 10, fun: 4 }], ['🥪', 'Toastie', 6, { hunger: 26 }], ['🍵', 'Tea', 3, { energy: 8 }], ['🍰', 'Cheesecake', 5, { hunger: 16, fun: 6 }]],
+    restaurant: [['🍝', 'Pasta', 12, { hunger: 45 }], ['🥩', 'Steak & chips', 18, { hunger: 60 }], ['🍛', 'Curry & rice', 11, { hunger: 48 }], ['🌮', 'Tacos', 9, { hunger: 36, fun: 4 }], ['🥗', 'Salad', 8, { hunger: 28, hygiene: 2 }], ['🍮', 'Dessert', 6, { fun: 8, hunger: 10 }], ['🥤', 'Soft drink', 3, { energy: 8 }]],
+    hotel: [['🍳', 'Full breakfast', 14, { hunger: 55, energy: 6 }], ['🍲', 'Soup of the day', 8, { hunger: 30 }], ['🍷', 'Mocktail', 7, { fun: 10 }], ['🍰', 'Cake', 6, { fun: 6, hunger: 12 }]],
+  };
+  const tables = (V2, Y0, list, cols) => { for (const [u, v] of list) { A.solid(1.1, 1.1, 0.76, cols[0], u, v); for (const [cu, cv] of [[-0.8, 0], [0.8, 0]]) V2.box(0.45, 0.45, 0.45, E.M(cols[1]), u + cu, Y0 + 0.23, v + cv, A.IN.g, false); V2.cyl(0.08, 0.08, 0.14, '#ffffff', u, Y0 + 0.83, v, A.IN.g, 10); } };
+  function hotelLayout(b, f) {
+    const { hw, hd } = A.IN, V2 = A.IN.V2, Y0 = K.Y0, S = K.S;
+    A.elevator(b, f, -hw + 2.5, -hd + 0.3);
+    if (f === 0) {
+      A.solid(5, 1.1, 1.1, '#6b4a2f', 0, -hd + 3); A.npc('#16203d', -1, -hd + 2.2, 0); A.npc('#16203d', 1.2, -hd + 2.2, 0);
+      V2.box(4, 0.08, 0.6, E.M('#d4af37', { metalness: 0.8, roughness: 0.3 }), 0, Y0 + 1.15, -hd + 3, A.IN.g, false);
+      A.room({ u: 0, v: -hd + 4.4, r: 2, label: () => (S.hotelRoom === b.id ? `🛎️ Your room is on floor 1 (take the lift)` : '🛎️ Book a room · $60 (sleep and shower)'), use: () => {
+        if (S.hotelRoom === b.id) return K.say('🔑 Your room is on floor 1. Take the lift.');
+        if (!K.pay(60, `🏨 ${b.name} · one night`)) return K.say('You need $60 for a room.'); S.hotelRoom = b.id; K.save(); K.say(`🔑 Room booked at ${b.name}! Take the lift to floor 1.`, 3500); } });
+      for (const [u, v] of [[-hw + 3, 2], [-hw + 3, 5]]) { A.solid(2.4, 0.9, 0.45, '#8a5cff', u, v); A.solid(0.9, 0.9, 0.6, '#8a5cff', u + 1.6, v); }
+      V2.box(4, 0.02, 3, E.M('#7a1f1f', { roughness: 0.95 }), 0, Y0 + 0.01, 1, A.IN.g, false);
+      tables(V2, Y0, [[hw - 3, 0], [hw - 3, 3], [hw - 3, 6], [hw - 6, 3]], ['#f2efe9', '#16203d']);
+      A.room({ u: hw - 4.5, v: hd - 3, r: 2, label: () => '🍽️ Hotel restaurant', use: () => A.menu(`🍽️ ${b.name} restaurant`, MENUS.hotel) });
+      if (b.dist === 'Palm Bay' || b.pool) { V2.box(6, 0.05, 3, E.M('#2aa6d6', { roughness: 0.05, metalness: 0.2, emissive: '#0a5a7a', emissiveIntensity: 0.4 }), -hw + 5, Y0 + 0.03, hd - 3, A.IN.g, false); A.room({ u: -hw + 5, v: hd - 3, r: 3, label: () => '🏊 Swim in the pool', use: () => K.activity('swim', '🏊 Swimming', 8, { fun: 2.5, hygiene: 1.5, energy: -0.6 }) }); }
+      for (const [u, v] of [[hw - 1, -hd + 1], [-hw + 1, hd - 1], [hw - 1, hd - 1]]) A.plant(u, v);
+    } else {
+      // your room: bed, TV, a little bathroom
+      A.solid(2.2, 2.6, 0.55, '#f2f2ee', 2, -hd + 2.2); V2.box(2.2, 0.15, 0.5, E.M('#ffffff'), 2, Y0 + 0.62, -hd + 1.1, A.IN.g, false); V2.box(2.3, 0.6, 0.1, E.M('#6b4a2f'), 2, Y0 + 0.9, -hd + 0.75, A.IN.g, false);
+      V2.box(1.6, 0.9, 0.06, E.M('#05070c', { emissive: '#2f6bff', emissiveIntensity: 0.5 }), 2, Y0 + 1.5, 2.6, A.IN.g, false);
+      A.solid(0.2, 4, 2.6, '#e9edf4', -1.4, -hd + 2.2); V2.box(1, 0.1, 1, E.M('#c9ced6', { metalness: 0.7, roughness: 0.2 }), -3, Y0 + 2.2, -hd + 1.2, A.IN.g, false);
+      const mine = () => S.hotelRoom === b.id;
+      A.room({ u: 2, v: -hd + 4, r: 1.8, label: () => (mine() ? '😴 Sleep in your room' : '🔒 Book a room at reception first'), use: () => (mine() ? K.activity('sleep', '😴 Sleeping in your hotel room', 14, { energy: 6, fun: 0.3 }) : K.say('🔒 Book a room at reception on the ground floor first.')) });
+      A.room({ u: -3, v: -hd + 2, r: 1.5, label: () => (mine() ? '🚿 Take a shower' : '🔒 Book a room first'), use: () => (mine() ? K.activity('shower', '🚿 Showering', 5, { hygiene: 16 }) : K.say('🔒 Book a room first.')) });
+      A.plant(hw - 0.8, hd - 0.8);
+    }
+  }
+  function officeLayout(b, f) {
+    const { hw, hd } = A.IN, V2 = A.IN.V2, Y0 = K.Y0, S = K.S;
+    A.elevator(b, f, -hw + 2.5, -hd + 0.3);
+    if (f === 0) {
+      A.solid(4, 1, 1.1, '#e9edf4', 0, -hd + 3.2); A.npc('#16203d', 0, -hd + 2.4, 0);
+      for (const u of [-2.4, 2.4]) A.solid(0.25, 1.6, 1, '#c9ced6', u, 1);
+      for (const [u, v] of [[hw - 3, 2], [hw - 3, 5]]) A.solid(2.4, 0.9, 0.45, '#2b3350', u, v);
+      const sg = E.textSprite(`🏢 ${b.name}`, '#16203d', '#ffffff', 5, 0.7); sg.position.set(0, Y0 + 2.6, -hd + 0.3); A.IN.g.add(sg);
+      A.room({ u: 0, v: -hd + 4.4, r: 2, label: () => '💼 Reception: jobs here', use: () => K.say(`💼 ${b.name} is hiring! Take the lift to an office floor and work a shift at a free desk.`, 4000) });
+      for (const [u, v] of [[hw - 1, -hd + 1], [-hw + 1, hd - 1], [hw - 1, hd - 1]]) A.plant(u, v);
+    } else {
+      // open-plan office: rows of desks with screens, people at work, a meeting table
+      const cols = Math.max(2, Math.floor((hw * 2 - 4) / 2.6)), rows = Math.max(2, Math.floor((hd * 2 - 6) / 3));
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+        const u = -hw + 2.4 + c * 2.6, v = -hd + 3.2 + r * 3; if (u < -hw + 4 && v < -hd + 4) continue;
+        A.solid(1.6, 0.8, 0.75, '#e9edf4', u, v); V2.box(0.7, 0.42, 0.04, E.M('#05070c', { emissive: '#4f6bd8', emissiveIntensity: 0.8 }), u, Y0 + 1.0, v - 0.2, A.IN.g, false);
+        V2.box(0.5, 0.5, 0.5, E.M('#16181f'), u, Y0 + 0.25, v + 0.7, A.IN.g, false);
+        if ((r + c) % 3) A.npc(['#2f6bff', '#5a6472', '#ffffff', '#16203d'][(r + c) % 4], u, v + 0.9, Math.PI);
+      }
+      A.solid(3.6, 1.6, 0.75, '#6b4a2f', hw - 3, hd - 3);
+      const ready = () => !S.workAt || K.absMin() - S.workAt >= 60, pay = () => Math.round(70 * (S.school && S.school.grad ? 1.4 : 1));
+      A.room({ u: -hw + 4.5, v: hd - 2.4, r: 2, label: () => (ready() ? `💼 Work a shift · earn $${pay()}` : '💼 You worked recently. Come back in an hour.'), use: () => {
+        if (!ready()) return K.say('☕ Take a break. You can work another shift in an hour (game time).');
+        S.workAt = K.absMin(); K.save(); const p = pay(); K.activity('work', `💼 Working at ${b.name}`, 12, { energy: -0.7, fun: -0.2 }); setTimeout(() => K.receive(p, `💼 Shift at ${b.name}`), 12200); } });
+      A.solid(0.5, 0.5, 1.2, '#2f6bff', hw - 0.6, -hd + 3); A.room({ u: hw - 1.6, v: -hd + 3, r: 1.3, label: () => '🥤 Water cooler', use: () => K.activity('drink', 'Having a drink of water', 2, { energy: 3 }) });
+    }
+  }
+  function eatLayout(b) {
+    const { hw, hd } = A.IN, V2 = A.IN.V2, Y0 = K.Y0, cafe = b.type === 'isl-cafe';
+    A.solid(Math.min(6, hw * 1.2), 1, 1.05, cafe ? '#6b4a2f' : '#16203d', 0, -hd + 2.2); A.npc(cafe ? '#6b4a2f' : '#ffffff', 0, -hd + 1.3, 0);
+    for (let q = 0; q < 4; q++) V2.cyl(0.18, 0.18, 0.3, ['#f4d7b4', '#7a4a2a', '#ff9fb8', '#fff2c8'][q], -1.2 + q * 0.8, Y0 + 1.2, -hd + 2.2, A.IN.g, 12);
+    const spots = []; for (let u = -hw + 2.2; u < hw - 1.5; u += 3) for (let v = -hd + 5.5; v < hd - 1.8; v += 2.8) spots.push([u, v]);
+    tables(V2, Y0, spots.slice(0, 14), cafe ? ['#c8a26a', '#2f6b4f'] : ['#f2efe9', '#7a1f1f']);
+    spots.slice(0, 14).forEach(([u, v], k) => { if (k % 2 === 0) A.npc(['#2f6bff', '#ff4d8b', '#14c79a', '#ffb31a'][k % 4], u - 0.8, v, Math.PI / 2); });
+    A.room({ u: 0, v: -hd + 3.4, r: 2, label: () => `${cafe ? '☕' : '🍽️'} Order at ${b.name}`, use: () => A.menu(`${cafe ? '☕' : '🍽️'} ${b.name}`, MENUS[cafe ? 'cafe' : 'restaurant']) });
+    A.plant(hw - 0.8, hd - 0.8); A.plant(-hw + 0.8, hd - 0.8);
+  }
+  function gymLayout(b) {
+    const { hw, hd } = A.IN, V2 = A.IN.V2, Y0 = K.Y0;
+    for (let q = 0; q < Math.min(6, Math.floor((hw * 2 - 3) / 1.6)); q++) { const u = -hw + 1.8 + q * 1.6; A.solid(0.9, 1.9, 0.3, '#16181f', u, -hd + 2); V2.box(0.8, 0.5, 0.06, E.M('#05070c', { emissive: '#14c79a', emissiveIntensity: 0.7 }), u, Y0 + 1.4, -hd + 1.1, A.IN.g, false); }
+    for (let q = 0; q < 3; q++) { const v = 0 + q * 2.6; A.solid(0.6, 1.8, 0.45, '#2b2f36', hw - 3, v); V2.cyl(0.25, 0.25, 0.06, '#16181f', hw - 3.7, Y0 + 1.2, v, A.IN.g, 14); V2.cyl(0.25, 0.25, 0.06, '#16181f', hw - 2.3, Y0 + 1.2, v, A.IN.g, 14); }
+    V2.box(0.05, 2, hd * 1.2, E.M('#cfe9f7', { roughness: 0.02, metalness: 0.9 }), -hw + 0.1, Y0 + 1.4, 1, A.IN.g, false);
+    for (let q = 0; q < 3; q++) A.npc(['#d61f30', '#2f6bff', '#16203d'][q], -hw + 1.8 + q * 1.6, -hd + 2.9, Math.PI);
+    A.room({ u: 0, v: -hd + 3.6, r: 2.2, label: () => '🏋️ Work out · $5', use: () => { if (!K.pay(5, `🏋️ ${b.name}`)) return K.say('You need $5.'); K.activity('gym', '🏋️ Working out', 10, { fun: 1.5, energy: -0.8, hygiene: -0.6 }); } });
+    A.room({ u: hw - 3, v: hd - 2, r: 1.6, label: () => '🥤 Protein shake · $4', use: () => A.menu('🥤 Shake bar', [['🥤', 'Protein shake', 4, { hunger: 18, energy: 8 }], ['🍌', 'Banana', 1, { hunger: 8 }]]) });
+  }
+
   /* ---------------- hairstyles ---------------- */
   const STYLES = [['short', 'Classic short', 15], ['buzz', 'Buzz cut', 10], ['long', 'Long hair', 30], ['pony', 'Ponytail', 25], ['bun', 'Top bun', 25], ['afro', 'Afro', 35], ['mohawk', 'Mohawk', 30], ['spiky', 'Spiky', 20], ['curly', 'Curly', 30], ['bald', 'Shaved', 10]];
   const COLORS = [['#1b1210', 'Black'], ['#3a2416', 'Dark brown'], ['#6b4a2f', 'Brown'], ['#c8a26a', 'Blonde'], ['#e8d9b0', 'Platinum'], ['#a8432a', 'Ginger'], ['#d61f30', 'Red'], ['#2f6bff', 'Blue'], ['#ff4d8b', 'Pink'], ['#8a5cff', 'Purple'], ['#14c79a', 'Mint'], ['#9aa0a8', 'Silver']];
@@ -373,6 +455,24 @@
       A.addType('school', { name: 'LSP High School', icon: '🏫', wall: '#f1e7d4', floor: '#c8a26a', trim: '#7a1f1f' }, schoolLayout);
       A.addType('salon', { name: 'Glam Salon & Barber', icon: '💇', wall: '#fff0f5', floor: '#e9e4f5', trim: '#ff4d8b' }, salonLayout);
       for (const sh of SHOPS) if (sh.key !== 'salon') A.addType(sh.key, { name: sh.name, icon: sh.icon, wall: '#f6f7fa', floor: '#e3e6ec', trim: sh.c }, storeLayout);
+      A.addType('isl-hotel', { name: 'Hotel', icon: '🏨', wall: '#f7f1e6', floor: '#c9b48a', trim: '#d4af37' }, hotelLayout);
+      A.addType('isl-office', { name: 'Office', icon: '🏢', wall: '#f2f4f7', floor: '#9aa3b5', trim: '#2f6bff' }, officeLayout);
+      A.addType('isl-cafe', { name: 'Café', icon: '☕', wall: '#f6ede0', floor: '#b08a5f', trim: '#6b4a2f' }, eatLayout);
+      A.addType('isl-restaurant', { name: 'Restaurant', icon: '🍽️', wall: '#f3e7e1', floor: '#7a4a2a', trim: '#7a1f1f' }, eatLayout);
+      A.addType('isl-gym', { name: 'Gym', icon: '🏋️', wall: '#e9ecef', floor: '#3a3f47', trim: '#14c79a' }, gymLayout);
+      A.addType('shopgen', { name: 'Shop', icon: '🛍️', wall: '#f6f7fa', floor: '#e3e6ec', trim: '#2f6bff' }, storeLayout);
+      let n = 0;
+      for (const B of W.blocks.values()) {
+        if (B.school && B.school.name !== 'LSP High School') { const m = B.school; A.addPlace({ id: 'school-' + B.bi + '_' + B.bj, type: 'school', name: m.name, x: m.x, z: m.z, w: m.w, d: m.d, h: 9.3, s: -1, floors: 2, floorNames: ['Ground floor', 'First floor'] }); n++; }
+        for (const t of B.b) if (t.enter) {
+          const e = t.enter, kind = e.kind, floors = kind === 'hotel' ? 2 : kind === 'office' ? Math.min(4, Math.max(2, Math.floor(t.h / 7))) : 1;
+          const base = { id: `${kind}-${B.bi}_${B.bj}_${Math.round(t.x)}`, name: e.name, dist: e.dist, x: t.x, z: t.z, w: t.w, d: t.d, h: t.h, s: t.faceZ, floors, place: kind === 'hotel' || kind === 'office' || kind === 'gym' };
+          if (kind === 'shop') A.addPlace({ ...base, type: 'shopgen', shop: { name: e.name, icon: e.icon, c: '#2f6bff', cat: e.cat }, place: false });
+          else A.addPlace({ ...base, type: 'isl-' + kind, floorNames: floors > 1 ? Array.from({ length: floors }, (_, i) => (i ? `Floor ${i}` : 'Lobby')) : undefined });
+          n++;
+        }
+      }
+      W.enterable = n;
       // the buildings: where their doors are and how big the rooms are
       const mb = W.blocks.get('-1,2'), sb = W.blocks.get('-2,3'), rb = W.blocks.get('-1,4');
       if (mb && mb.mega) { const m = mb.mega; A.addPlace({ id: 'mega', type: 'megamall', name: 'LSP Mega Mall', x: m.x, z: m.z, w: m.w, d: m.d, h: 21, s: 1, floors: 4, stores: MEGA, floorNames: MEGA_FLOORS, dirText: 'LSP MEGA MALL · G: Food court · 1: Fashion & beauty · 2: Tech & games · 3: Cinema & fun' }); }

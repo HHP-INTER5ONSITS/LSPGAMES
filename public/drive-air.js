@@ -634,7 +634,7 @@
     } else if (J.y > 0.6) J.ground = false;
     // buildings in the city
     if (J.y < 100 && J.x > -236 && J.x < 236 && J.z > -236 && J.z < 236) for (const b of E.CITY_BLDGS) if (Math.abs(J.x - b.x) < b.w / 2 + 2 && Math.abs(J.z - b.z) < b.d / 2 + 2 && J.y < b.h + 1) return crash('💥 You flew into a building!');
-    const rr = Math.hypot(J.x, J.z); if (!J.ground && rr > 565 && rr < 655 && J.y < 55) return crash('⛰️ You flew into the mountains!');
+    const rr = Math.hypot(J.x, J.z); if (!J.ground && window.LSPDriveWorld && LSPDriveWorld.heightAt && J.y < LSPDriveWorld.heightAt(J.x, J.z) - 0.5) return crash('💥 You flew into a building!');
     if (A.lava) for (const v of A.lava) if (Math.hypot(J.x - v.x, J.z - v.z) < 45 && J.y < 62) return crash('🌋 You flew into the volcano!');
     const m = A.jet; m.position.set(J.x, J.y + 0.05, J.z); m.rotation.set(-Math.atan2(J.vy, Math.max(J.sp, 5)), J.h, J.roll, 'YXZ');
     const F = E.getF(); F.x = J.x; F.z = J.z;
@@ -643,7 +643,7 @@
     let best = null; for (const r of rws) { const cx = (r.x0 + r.x1) / 2, d = Math.hypot(cx - J.x, r.z - J.z); if (!best || d < best.d) best = { d, r, cx }; }
     const rel = K.wrapA(Math.atan2(best.cx - J.x, best.r.z - J.z) - J.h), arrows = ['⬆️', '↗️', '➡️', '↘️', '⬇️', '↙️', '⬅️', '↖️'], idx = ((Math.round(-rel / (Math.PI / 4)) % 8) + 8) % 8;
     document.querySelector('#air-read').textContent = `${Math.round(J.sp * 3.6)} km/h · ${Math.round(J.y * 3.28).toLocaleString()} ft · throttle ${Math.round(J.thr * 100)}%\n${arrows[idx]} ${best.r.n} runway ${best.d > 1000 ? (best.d / 1000).toFixed(1) + ' km' : Math.round(best.d) + ' m'}`;
-    document.querySelector('#air-help').textContent = !J.ground && rr > 430 && rr < 700 && J.y < 170 ? '⚠️ Mountains around the city: climb above 600 ft!' : J.ground ? (J.sp < 2 ? 'E: get out · W: throttle up' : lift ? 'Hold Space to take off!' : 'Speed up to 150 km/h to take off') : 'Space climb · X descend · A/D turn · land on a runway';
+    document.querySelector('#air-help').textContent = !J.ground && J.y < 60 ? '⚠️ Low! Climb above 200 ft to clear the towers.' : J.ground ? (J.sp < 2 ? 'E: get out · W: throttle up' : lift ? 'Hold Space to take off!' : 'Speed up to 150 km/h to take off') : 'Space climb · X descend · A/D turn · land on a runway';
   }
   function crash(msg) {
     const J = A.J; E.wreckFx(J.x, J.z); L.sfx && L.sfx('explode'); E.G.shake = 1;

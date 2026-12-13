@@ -164,7 +164,7 @@
 
   /* ---------- inside ---------- */
   // the street-level shop fronts are merged city-wide; hide them while you're indoors
-  function showStreet(on) { for (const o of E.scene.children) if (o.userData && o.userData.streetLevel) o.visible = on; }
+  function showStreet(on) { E.scene.traverse((o) => { if (o.userData && o.userData.streetLevel) o.visible = on; }); }
   // layouts use (u, v) with the door at v = +hd; the room group is turned so that matches the real door side
   function enter(b, floor) {
     if (IN.b && IN.b !== b) leaveRoom(); else clearRoom();
