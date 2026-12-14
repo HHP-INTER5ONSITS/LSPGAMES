@@ -150,6 +150,9 @@
   }
 
   /* ---------------- insides ---------------- */
+  // real models in rooms: if they are on, the simple box stays only as the thing you bump into
+  const MOD = () => !!(window.LSPModels && LSPModels.T);
+  const hide = (m) => { if (m && MOD()) m.visible = false; return m; };
   function cinema(o) {
     const { sd, vc, len, depth, hw, V2, Y0 } = o, T = E.T, u0 = sd * (hw - depth / 2);
     // a dark room with a big glowing screen and rows of red seats
@@ -173,7 +176,11 @@
   function storeLayout(b) {
     const { hw, hd } = A.IN, V2 = A.IN.V2, Y0 = K.Y0, sh = b.shop, boxes = ['#ff8a3d', '#ffd23f', '#14c79a', '#ff4d8b', '#2f6bff', '#ffffff', '#8a5cff'];
     // shelves along both side walls, a display table, the till at the back
-    for (const sx of [-1, 1]) { A.solid(0.7, hd * 2 - 5, 2.2, '#e9edf4', sx * (hw - 0.5), -0.8); for (let lv = 0; lv < 3; lv++) for (let q = 0; q < 7; q++) V2.box(0.45, 0.38, 0.38, boxes[(q * 3 + lv + (sx > 0 ? 2 : 0)) % boxes.length], sx * (hw - 0.55), Y0 + 0.45 + lv * 0.7, -hd + 2 + q * ((hd * 2 - 6) / 6), A.IN.g, false); }
+    for (const sx of [-1, 1]) {
+      const sm = A.solid(0.7, hd * 2 - 5, 2.2, '#e9edf4', sx * (hw - 0.5), -0.8);
+      if (MOD()) { hide(sm); const n = Math.floor((hd * 2 - 5) / 1.12); for (let q = 0; q < n; q++) A.model('wooden_display_shelves_01', sx * (hw - 0.4), -hd + 1.5 + 0.56 + q * 1.12, sx > 0 ? -Math.PI / 2 : Math.PI / 2, { h: 1.9 }); for (let q = 0; q < n * 3; q++) V2.box(0.22, 0.24, 0.2, boxes[(q * 3 + (sx > 0 ? 2 : 0)) % boxes.length], sx * (hw - 0.42), Y0 + 0.5 + (q % 3) * 0.52, -hd + 1.75 + Math.floor(q / 3) * 1.12, A.IN.g, false); }
+      else for (let lv = 0; lv < 3; lv++) for (let q = 0; q < 7; q++) V2.box(0.45, 0.38, 0.38, boxes[(q * 3 + lv + (sx > 0 ? 2 : 0)) % boxes.length], sx * (hw - 0.55), Y0 + 0.45 + lv * 0.7, -hd + 2 + q * ((hd * 2 - 6) / 6), A.IN.g, false);
+    }
     A.solid(2.4, 1.6, 0.85, '#d9cbb3', 0, 0.6);
     const cat = sh.cat;
     if (cat === 'Books & office') for (const px of [-0.7, 0.7]) { V2.box(0.6, 0.28, 0.48, E.M('#e8eaee', { roughness: 0.4 }), px, Y0 + 1.0, 0.6, A.IN.g, false); V2.box(0.42, 0.02, 0.3, E.M('#ffffff'), px, Y0 + 1.16, 0.75, A.IN.g, false); }
@@ -181,7 +188,7 @@
     else if (cat === 'Sports') for (let q = 0; q < 5; q++) V2.cyl(0.18, 0.18, 0.36, ['#ffffff', '#ff8a3d', '#2f6bff', '#ffd23f', '#14c79a'][q], -0.8 + q * 0.4, Y0 + 1.05, 0.6, A.IN.g, 12);
     else if (cat === 'Fashion') for (const px of [-1.2, 1.2]) { V2.box(0.06, 0.06, 1.4, E.M('#c9ced6', { metalness: 0.8 }), px, Y0 + 1.7, -2.6, A.IN.g, false); for (let q = 0; q < 5; q++) V2.box(0.5, 0.85, 0.1, boxes[q], px, Y0 + 1.2, -3.2 + q * 0.3, A.IN.g, false); }
     else for (let q = 0; q < 6; q++) V2.box(0.36, 0.36, 0.36, boxes[q], -0.9 + (q % 3) * 0.9, Y0 + 1.06 + Math.floor(q / 3) * 0.38, 0.4 + (q % 2) * 0.3, A.IN.g, false);
-    A.solid(3, 0.8, 1.0, sh.c, 0, -hd + 2.2); A.npc(sh.c, 0, -hd + 1.3, 0);
+    A.solid(3, 0.8, 1.0, sh.c, 0, -hd + 2.2); A.npc(sh.c, 0, -hd + 1.3, 0); A.model('CashRegister_01', 0.8, -hd + 2.2, Math.PI, { y: 1.0, h: 0.42 });
     A.npc(['#2f6bff', '#ff4d8b', '#14c79a'][Math.floor(Math.random() * 3)], -1.6, 2.6, Math.random() * 6).userData.wander = true;
     A.room({ u: 0, v: -hd + 3.3, r: 2, label: () => (cat ? `🛍️ Shop at ${sh.name}` : `${sh.icon} Order at ${sh.name}`), use: () => (cat ? A.openStore({ n: sh.name, cat }) : A.menu(`${sh.icon} ${sh.name}`, BAKERY)) });
     if (!cat) { // the bakery's glass counter with cakes
@@ -195,11 +202,12 @@
       const v = -hd + 2.2 + q * 2.6, u = -hw + 0.4;
       V2.box(0.05, 1.3, 1.0, E.M('#cfe9f7', { roughness: 0.02, metalness: 0.9, emissive: '#6f8fa8', emissiveIntensity: 0.25 }), u, Y0 + 1.6, v, A.IN.g, false);
       V2.box(0.5, 0.06, 1.2, E.M('#f2efe9', { roughness: 0.2 }), u + 0.3, Y0 + 0.95, v, A.IN.g, false);
-      A.solid(0.7, 0.7, 0.5, '#16181f', u + 1.5, v); V2.box(0.15, 0.7, 0.7, E.M('#16181f'), u + 1.85, Y0 + 0.85, v, A.IN.g, false);
+      const c1 = A.solid(0.7, 0.7, 0.5, '#16181f', u + 1.5, v), c2 = V2.box(0.15, 0.7, 0.7, E.M('#16181f'), u + 1.85, Y0 + 0.85, v, A.IN.g, false);
+      if (MOD()) { hide(c1); hide(c2); A.model('BarberShopChair_01', u + 1.5, v, -Math.PI / 2, { h: 1.3 }); }
       A.npc('#ff4d8b', u + 2.2, v + 0.7, -Math.PI / 2);
       A.room({ u: u + 2.4, v, r: 1.3, label: () => '💇 Get a new hairstyle', use: openSalon });
     }
-    for (const u of [1.6, 3.6]) { A.solid(1.0, 0.6, 1.0, '#e9edf4', u, -hd + 0.6); A.solid(0.7, 1.2, 0.5, '#16181f', u, -hd + 1.6); }
+    for (const u of [1.6, 3.6]) { A.solid(1.0, 0.6, 1.0, '#e9edf4', u, -hd + 0.6); const ch = A.solid(0.7, 1.2, 0.5, '#16181f', u, -hd + 1.6); if (MOD()) { hide(ch); A.model('modern_arm_chair_01', u, -hd + 1.7, Math.PI, { fit: 0.85 }); } }
     A.room({ u: 2.6, v: -hd + 2.6, r: 1.4, label: () => '🧴 Hair wash & head massage · $8', use: () => { if (!K.pay(8, '🧴 Glam Salon · hair wash')) return K.say('You need $8.'); K.activity('wash', 'Relaxing hair wash', 6, { hygiene: 6, fun: 1.5, energy: 1 }); } });
     A.solid(2.2, 0.8, 1.0, '#ff4d8b', 2.6, hd - 3.2); A.npc('#ffffff', 2.6, hd - 4, 0);
     A.room({ u: 2.6, v: hd - 2.3, r: 1.4, label: () => '💅 Manicure · $12', use: () => { if (!K.pay(12, '💅 Glam Salon · manicure')) return K.say('You need $12.'); K.activity('nails', 'Getting your nails done', 6, { fun: 2.2, hygiene: 1.5 }); } });
@@ -210,8 +218,8 @@
     const { hw, hd } = A.IN, V2 = A.IN.V2, Y0 = K.Y0;
     A.elevator(b, f, -hw + 2.5, -hd + 0.3);
     const wall = (u, v, w, d) => A.solid(w, d, 3.6, '#f1e7d4', u, v);
-    const desks = (u0, v0, n, m) => { for (let r = 0; r < m; r++) for (let q = 0; q < n; q++) { const u = u0 + q * 1.5, v = v0 + r * 1.5; A.solid(0.9, 0.6, 0.75, '#c8a26a', u, v); V2.box(0.45, 0.45, 0.45, E.M('#2f6bff'), u, Y0 + 0.23, v + 0.55, A.IN.g, false); } };
-    const board = (u, v, txt) => { V2.box(3.4, 1.4, 0.06, E.M('#1f4a33', { roughness: 0.9 }), u, Y0 + 1.8, v, A.IN.g, false); const s = E.textSprite(txt, '#1f4a33', '#ffffff', 3, 0.5); s.position.set(u, Y0 + 1.85, v + 0.05); A.IN.g.add(s); };
+    const desks = (u0, v0, n, m) => { for (let r = 0; r < m; r++) for (let q = 0; q < n; q++) { const u = u0 + q * 1.5, v = v0 + r * 1.5; const d1 = A.solid(0.9, 0.6, 0.75, '#c8a26a', u, v), d2 = V2.box(0.45, 0.45, 0.45, E.M('#2f6bff'), u, Y0 + 0.23, v + 0.55, A.IN.g, false); if (MOD()) { hide(d1); hide(d2); A.model('SchoolDesk_01', u, v, Math.PI); A.model('SchoolChair_01', u, v + 0.6, Math.PI); } } };
+    const board = (u, v, txt) => { A.model('standing_chalkboard_01', u + 2.4, v + 1.2, 0, { h: 1.5 }); V2.box(3.4, 1.4, 0.06, E.M('#1f4a33', { roughness: 0.9 }), u, Y0 + 1.8, v, A.IN.g, false); const s = E.textSprite(txt, '#1f4a33', '#ffffff', 3, 0.5); s.position.set(u, Y0 + 1.85, v + 0.05); A.IN.g.add(s); };
     const S = K.S.school || (K.S.school = { classes: 0, grad: false });
     const take = (subj, icon) => () => {
       if (S.grad && subj !== 'Free study') return K.say('🎓 You already graduated! You can still come for free study.');
@@ -247,7 +255,8 @@
     restaurant: [['🍝', 'Pasta', 12, { hunger: 45 }], ['🥩', 'Steak & chips', 18, { hunger: 60 }], ['🍛', 'Curry & rice', 11, { hunger: 48 }], ['🌮', 'Tacos', 9, { hunger: 36, fun: 4 }], ['🥗', 'Salad', 8, { hunger: 28, hygiene: 2 }], ['🍮', 'Dessert', 6, { fun: 8, hunger: 10 }], ['🥤', 'Soft drink', 3, { energy: 8 }]],
     hotel: [['🍳', 'Full breakfast', 14, { hunger: 55, energy: 6 }], ['🍲', 'Soup of the day', 8, { hunger: 30 }], ['🍷', 'Mocktail', 7, { fun: 10 }], ['🍰', 'Cake', 6, { fun: 6, hunger: 12 }]],
   };
-  const tables = (V2, Y0, list, cols) => { for (const [u, v] of list) { A.solid(1.1, 1.1, 0.76, cols[0], u, v); for (const [cu, cv] of [[-0.8, 0], [0.8, 0]]) V2.box(0.45, 0.45, 0.45, E.M(cols[1]), u + cu, Y0 + 0.23, v + cv, A.IN.g, false); V2.cyl(0.08, 0.08, 0.14, '#ffffff', u, Y0 + 0.83, v, A.IN.g, 10); } };
+  const tables = (V2, Y0, list, cols, kind) => { if (MOD()) { for (const [u, v] of list) { const t = A.solid(1.1, 1.1, 0.76, cols[0], u, v); hide(t); if (kind === 'cafe') A.model('outdoor_table_chair_set_01', u, v, Math.PI / 2, { fit: 1.7 }); else { A.model('dining_table', u, v, 0, { fit: 1.3 }); A.model('dining_chair_02', u - 0.85, v, Math.PI / 2); A.model('dining_chair_02', u + 0.85, v, -Math.PI / 2); } } return; }
+    for (const [u, v] of list) { A.solid(1.1, 1.1, 0.76, cols[0], u, v); for (const [cu, cv] of [[-0.8, 0], [0.8, 0]]) V2.box(0.45, 0.45, 0.45, E.M(cols[1]), u + cu, Y0 + 0.23, v + cv, A.IN.g, false); V2.cyl(0.08, 0.08, 0.14, '#ffffff', u, Y0 + 0.83, v, A.IN.g, 10); } };
   function hotelLayout(b, f) {
     const { hw, hd } = A.IN, V2 = A.IN.V2, Y0 = K.Y0, S = K.S;
     A.elevator(b, f, -hw + 2.5, -hd + 0.3);
@@ -257,7 +266,8 @@
       A.room({ u: 0, v: -hd + 4.4, r: 2, label: () => (S.hotelRoom === b.id ? `🛎️ Your room is on floor 1 (take the lift)` : '🛎️ Book a room · $60 (sleep and shower)'), use: () => {
         if (S.hotelRoom === b.id) return K.say('🔑 Your room is on floor 1. Take the lift.');
         if (!K.pay(60, `🏨 ${b.name} · one night`)) return K.say('You need $60 for a room.'); S.hotelRoom = b.id; K.save(); K.say(`🔑 Room booked at ${b.name}! Take the lift to floor 1.`, 3500); } });
-      for (const [u, v] of [[-hw + 3, 2], [-hw + 3, 5]]) { A.solid(2.4, 0.9, 0.45, '#8a5cff', u, v); A.solid(0.9, 0.9, 0.6, '#8a5cff', u + 1.6, v); }
+      for (const [u, v] of [[-hw + 3, 2], [-hw + 3, 5]]) { const s1 = A.solid(2.4, 0.9, 0.45, '#8a5cff', u, v), s2 = A.solid(0.9, 0.9, 0.6, '#8a5cff', u + 1.6, v); if (MOD()) { hide(s1); hide(s2); A.model('sofa_02', u - 0.6, v, Math.PI / 2); A.model('ArmChair_01', u + 1.6, v, -Math.PI / 2); A.model('modern_coffee_table_01', u + 0.5, v, 0, { fit: 1.0 }); } }
+      if (MOD()) for (const cv of [-2, 3]) A.model('Chandelier_01', 0, cv, 0, { y: 3.4 - 0.9, h: 0.9, shadow: false });
       V2.box(4, 0.02, 3, E.M('#7a1f1f', { roughness: 0.95 }), 0, Y0 + 0.01, 1, A.IN.g, false);
       tables(V2, Y0, [[hw - 3, 0], [hw - 3, 3], [hw - 3, 6], [hw - 6, 3]], ['#f2efe9', '#16203d']);
       A.room({ u: hw - 4.5, v: hd - 3, r: 2, label: () => '🍽️ Hotel restaurant', use: () => A.menu(`🍽️ ${b.name} restaurant`, MENUS.hotel) });
@@ -289,7 +299,8 @@
       const cols = Math.max(2, Math.floor((hw * 2 - 4) / 2.6)), rows = Math.max(2, Math.floor((hd * 2 - 6) / 3));
       for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
         const u = -hw + 2.4 + c * 2.6, v = -hd + 3.2 + r * 3; if (u < -hw + 4 && v < -hd + 4) continue;
-        A.solid(1.6, 0.8, 0.75, '#e9edf4', u, v); V2.box(0.7, 0.42, 0.04, E.M('#05070c', { emissive: '#4f6bd8', emissiveIntensity: 0.8 }), u, Y0 + 1.0, v - 0.2, A.IN.g, false);
+        const dk = A.solid(1.6, 0.8, 0.75, '#e9edf4', u, v); if (MOD()) { hide(dk); A.model('metal_office_desk', u, v, Math.PI, { s: 0.85 }); if ((r + c) % 2) A.model('classic_laptop', u + 0.4, v, Math.PI, { y: 0.67, fit: 0.42 }); }
+        V2.box(0.7, 0.42, 0.04, E.M('#05070c', { emissive: '#4f6bd8', emissiveIntensity: 0.8 }), u - 0.2, Y0 + 0.92, v - 0.2, A.IN.g, false);
         V2.box(0.5, 0.5, 0.5, E.M('#16181f'), u, Y0 + 0.25, v + 0.7, A.IN.g, false);
         if ((r + c) % 3) A.npc(['#2f6bff', '#5a6472', '#ffffff', '#16203d'][(r + c) % 4], u, v + 0.9, Math.PI);
       }
@@ -306,7 +317,7 @@
     A.solid(Math.min(6, hw * 1.2), 1, 1.05, cafe ? '#6b4a2f' : '#16203d', 0, -hd + 2.2); A.npc(cafe ? '#6b4a2f' : '#ffffff', 0, -hd + 1.3, 0);
     for (let q = 0; q < 4; q++) V2.cyl(0.18, 0.18, 0.3, ['#f4d7b4', '#7a4a2a', '#ff9fb8', '#fff2c8'][q], -1.2 + q * 0.8, Y0 + 1.2, -hd + 2.2, A.IN.g, 12);
     const spots = []; for (let u = -hw + 2.2; u < hw - 1.5; u += 3) for (let v = -hd + 5.5; v < hd - 1.8; v += 2.8) spots.push([u, v]);
-    tables(V2, Y0, spots.slice(0, 14), cafe ? ['#c8a26a', '#2f6b4f'] : ['#f2efe9', '#7a1f1f']);
+    tables(V2, Y0, spots.slice(0, 14), cafe ? ['#c8a26a', '#2f6b4f'] : ['#f2efe9', '#7a1f1f'], cafe ? 'cafe' : 'rest');
     spots.slice(0, 14).forEach(([u, v], k) => { if (k % 2 === 0) A.npc(['#2f6bff', '#ff4d8b', '#14c79a', '#ffb31a'][k % 4], u - 0.8, v, Math.PI / 2); });
     A.room({ u: 0, v: -hd + 3.4, r: 2, label: () => `${cafe ? '☕' : '🍽️'} Order at ${b.name}`, use: () => A.menu(`${cafe ? '☕' : '🍽️'} ${b.name}`, MENUS[cafe ? 'cafe' : 'restaurant']) });
     A.plant(hw - 0.8, hd - 0.8); A.plant(-hw + 0.8, hd - 0.8);

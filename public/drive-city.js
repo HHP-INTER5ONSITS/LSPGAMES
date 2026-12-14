@@ -233,9 +233,11 @@
   const l2 = (x, z) => [(x - IN.b.x) * IN.b.s, (z - IN.b.z) * IN.b.s];
   function room(o) { const [x, z] = w2(o.u, o.v); const q = K.obj({ ...o, x, z, when: o.when }, 0, 0); IN.objs.push(q); return q; }
   // a solid piece of furniture: drawn and added to the walls you bump into
-  function solid(w, d, h, mat, u, v, y = 0) { IN.V2.box(w, h, d, mat, u, K.Y0 + y + h / 2, v, IN.g, false); IN.cols.push([u - w / 2, v - d / 2, u + w / 2, v + d / 2]); }
+  function solid(w, d, h, mat, u, v, y = 0) { const m = IN.V2.box(w, h, d, mat, u, K.Y0 + y + h / 2, v, IN.g, false); IN.cols.push([u - w / 2, v - d / 2, u + w / 2, v + d / 2]); return m; }
+  // a real 3D model in the room (falls back to nothing if models are off)
+  function model(name, u, v, ry = 0, opt = {}) { return window.LSPModels && LSPModels.T ? LSPModels.place(name, IN.g, u, K.Y0 + (opt.y || 0), v, ry, opt) : null; }
   function npc(shirt, u, v, face = 0, hat) { const p = E.person(shirt, '#2d3a5c', ['#f1c27d', '#c68642', '#8d5524'][Math.floor(Math.random() * 3)], hat); p.position.set(u, K.Y0, v); p.rotation.y = face; IN.g.add(p); return p; }
-  const plant = (u, v) => { IN.V2.cyl(0.3, 0.24, 0.5, '#d0784a', u, K.Y0 + 0.25, v, IN.g); IN.V2.box(0.7, 0.8, 0.7, '#3f8a3a', u, K.Y0 + 0.9, v, IN.g, false); IN.cols.push([u - 0.35, v - 0.35, u + 0.35, v + 0.35]); };
+  const plant = (u, v) => { IN.cols.push([u - 0.35, v - 0.35, u + 0.35, v + 0.35]); if (model('potted_plant_01', u, v, Math.random() * 6, { h: 1.3 })) return; IN.V2.cyl(0.3, 0.24, 0.5, '#d0784a', u, K.Y0 + 0.25, v, IN.g); IN.V2.box(0.7, 0.8, 0.7, '#3f8a3a', u, K.Y0 + 0.9, v, IN.g, false); };
   function elevator(b, floor, u, v) {
     IN.V2.box(2.6, 3, 0.2, '#9aa3b5', u, K.Y0 + 1.5, v, IN.g, false); IN.V2.box(2.2, 2.6, 0.22, E.M('#d9dee8', { metalness: 0.6, roughness: 0.2 }), u, K.Y0 + 1.3, v + 0.02, IN.g, false);
     const sg = E.textSprite(FLOOR_TXT(floor), '#16203d', '#ffb31a', 1.8, 0.45); sg.position.set(u, K.Y0 + 3.4, v + 0.2); IN.g.add(sg);
@@ -953,7 +955,7 @@
   // other modules add their own enterable places: a type, a room layout, and the building
   const API = {
     TYPES, LAYOUT, BLD, FOOD, IN, H_IN, get K() { return K; }, get E() { return E; },
-    room, solid, npc, plant, elevator, menu, openStore, enter, leaveRoom, w2, l2,
+    room, solid, model, npc, plant, elevator, menu, openStore, enter, leaveRoom, w2, l2,
     addType(key, def, layout) { TYPES[key] = def; if (layout) LAYOUT[key] = layout; },
     addPlace(b, door) {
       BLD.push(b); const fz = b.z + b.s * (b.d / 2), dx = b.doorX != null ? b.doorX : b.x;

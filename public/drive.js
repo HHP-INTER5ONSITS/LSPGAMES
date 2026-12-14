@@ -823,6 +823,7 @@
     box(1, 1.2, CORE.z1 - CITY_Z1, bar2, CORE.x0 - 0.5, 0.6, (CITY_Z1 + CORE.z1) / 2, scene); addCol(CORE.x0 - 1.5, CITY_Z1, CORE.x0, CORE.z1 + 1.5);
     box(PARK_X0 - 8 - CORE.x0, 1.2, 1, bar2, (CORE.x0 + PARK_X0 - 8) / 2, 0.6, CORE.z1 + 0.5, scene); addCol(CORE.x0 - 1.5, CORE.z1, PARK_X0 - 8, CORE.z1 + 1.5);
     box(1, 1.2, CORE.z1 - CITY_Z1, bar2, PARK_X0 - 8.5, 0.6, (CITY_Z1 + CORE.z1) / 2, scene);
+    if (window.LSPModels) try { LSPModels.start(T); } catch (e) { console.warn('models', e); }
     if (window.LSPDriveWorld) try { LSPDriveWorld.build({ T, scene, renderer, camera, sun, M, box, canvasTex, textSprite, addCol, pal, carBody, TBODY, RX, CELL, ROAD, HALF, LANE, LAND, CORE, CITY_Z1, PARK_X0, GI0, GI1, okNode, ground, WORLD, G, getP: () => P, getF: () => F, person }); } catch (e) { console.error('world', e); }
     initFx();
     if (window.LSPDriveReal) try { LSPDriveReal.init({ WORLD, T, scene, renderer, camera, sun, M, box, merge, canvasTex, roadMat, pal, RX, NB, GI0, GI1, okNode, nearestNode, LAND, HALF, CELL, ROAD, LANE, PARKS, TBODY, TCOLORS, carBody, person, G, getF: () => F, getP: () => P, K, TIN, sfx, puff, addCol }); } catch (e) { console.error('realism', e); }

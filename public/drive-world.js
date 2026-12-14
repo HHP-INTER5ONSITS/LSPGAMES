@@ -294,6 +294,10 @@
       if (ch) { const jx = x + (hash(a | 0, z | 0, 3) - 0.5) * 6, jz = z + (hash(x | 0, a | 0, 5) - 0.5) * 6; ch.palms.push([jx, jz, 0.9 + hash(a | 0, 1, 2) * 0.4, 2]); addCol(jx - 0.35, jz - 0.35, jx + 0.35, jz + 0.35); }
     }
     makeMaterials(); makeShared(); beach(); mountains();
+    if (C.WORLD && C.WORLD.lamps && C.WORLD.lamps.length && window.LSPModels && LSPModels.T) {
+      const H1 = [], H2 = [], B1 = []; C.WORLD.lamps.forEach(([x, z, r], i) => { const sx = Math.cos(r) * 1.6, sz = -Math.sin(r) * 1.6; if (i % 4 === 0) (i % 8 ? H1 : H2).push([x + sx, 0.16, z + sz, r]); else if (i % 4 === 2) B1.push([x - sx, 0.16, z - sz, r + Math.PI, 0.8]); });
+      const dg = new T.Group(); scene.add(dg); LSPModels.instanced('fire_hydrant@0', dg, H1); LSPModels.instanced('fire_hydrant@1', dg, H2); LSPModels.instanced('metal_trash_can@1', dg, B1);
+    }
     if (C.WORLD && C.WORLD.lamps && C.WORLD.lamps.length) { const L2 = C.WORLD.lamps, im = new T.InstancedMesh(GEO.pool, MAT.pool, L2.length), m4 = new T.Matrix4(); L2.forEach(([x, z, r], i) => { m4.makeTranslation(x + Math.sin(r) * 2.0, 0.2, z + Math.cos(r) * 2.0); im.setMatrixAt(i, m4); }); im.renderOrder = 2; im.computeBoundingSphere(); scene.add(im); }
     W.ready = true;
   };
@@ -465,7 +469,7 @@
   /* ---------- building one chunk's meshes (spread over several frames) ---------- */
   function* nearJob(ch) {
     const k = {}; const bk = (name) => k[name] || (k[name] = new Bucket());
-    const trees = [[], [], []], lamps = [], cars = [], benches = [];
+    const trees = [[], [], []], lamps = [], cars = [], benches = [], PR = {}; const prop = (n, x, y, z, r = 0, s2 = 1) => (PR[n] || (PR[n] = [])).push([x, y, z, r, s2]);
     const { RX, HALF, ROAD, CELL, okNode } = C;
     // roads and crossings owned by this chunk
     const isDown = (i, j) => i >= 0 && i <= 6 && j >= 0 && j <= 6;
@@ -489,6 +493,16 @@
       if (B.walk) {
         box(bk('walk'), x0, 0, z0, x0 + S, 0.16, z0 + S, 'w', null, 2.6, x0, z0, false, true);
         if (B.lamps) for (let t = 9; t < S; t += 20) lamps.push([x0 + t, z0 + 1, 0], [x0 + t, z0 + S - 1, Math.PI], [x0 + 1, z0 + t, Math.PI / 2], [x0 + S - 1, z0 + t, -Math.PI / 2]);
+        // real street furniture: a fire hydrant, bins, benches, planters and a utility box
+        const hr = hash(B.bi, B.bj, 21);
+        prop('fire_hydrant@' + (hr < 0.5 ? 0 : 1), x0 + 1.3, 0.16, z0 + 4.5, Math.PI / 2);
+        prop('metal_trash_can@1', x0 + S / 2 + 4, 0.16, z0 + 0.9, Math.PI, 0.8); prop('metal_trash_can@1', x0 + S / 2 - 4, 0.16, z0 + S - 0.9, 0, 0.8);
+        if (B.zone === 'city' || B.zone === 'mid' || B.zone === 'beach' || B.zone === 'plaza') {
+          prop('painted_wooden_bench', x0 + S / 2 - 6, 0.16, z0 + 1.2, Math.PI); prop('painted_wooden_bench', x0 + S / 2 + 6, 0.16, z0 + S - 1.2, 0);
+          prop('planter_box_01', x0 + 1.0, 0.16, z0 + S / 2 + 5, Math.PI / 2, 1.2); prop('planter_box_01', x0 + S - 1.0, 0.16, z0 + S / 2 - 5, -Math.PI / 2, 1.2);
+        }
+        if (hr > 0.6) prop('utility_box_01', x0 + S - 1.0, 0.16, z0 + 6, -Math.PI / 2);
+        for (const o of B.b) if (o.k === 'tower' && !o.enter) { prop('exterior_aircon_unit@0', o.x - o.w * 0.2, 0.16 + o.h * (o.h > 34 ? 1 : 1) + 0.3, o.z + o.d * 0.1, 0, 1.4); prop('exterior_aircon_unit@2', o.x + o.w * 0.15, 0.46 + o.h, o.z - o.d * 0.15, Math.PI / 2, 1.4); }
       }
       const inner = (y, key, s) => flat(bk(key), x0 + 3, z0 + 3, x0 + S - 3, z0 + S - 3, y, s, x0, z0);
       if (B.ground === 'lawn') inner(0.165, 'lawn', 3.5);
@@ -501,7 +515,7 @@
       if (B.hedges) for (const [ax, az, bx2, bz2] of B.hedges) box(bk('hedge'), Math.min(ax, bx2) - 0.32, 0.16, Math.min(az, bz2) - 0.32, Math.max(ax, bx2) + 0.32, 1.05, Math.max(az, bz2) + 0.32, 0);
       if (B.benches) for (const be of B.benches) benches.push(be);
       for (const t of B.t) trees[t[3]].push(t);
-      for (const c of B.cars) cars.push(c);
+      for (const c of B.cars) { if (B.zone === 'sub' && hash(c[0] | 0, c[1] | 0, 9) < 0.3) prop('covered_car', c[0], 0.17, c[1], c[2]); else cars.push(c); }
       for (const b of B.b) buildThing(b, bk, B);
       yield;
     }
@@ -555,6 +569,7 @@
     inst(GEO.carBody, MAT.carBody, cars, carP, (it, c) => c.set(it[3])); inst(GEO.carDark, MAT.carDark, cars, carP);
     if (GEO.real) { inst(GEO.carRoof, MAT.carBody, cars, carP, (it, c) => c.set(it[3])); inst(GEO.carGlass, MAT.carGlass, cars, carP); }
     inst(GEO.bench, MAT.bench, benches, (it, v, e, sc) => { v.set(it[0], 0.17, it[1]); e.set(0, it[2], 0); sc.setScalar(1); });
+    if (window.LSPModels && LSPModels.T) for (const n in PR) LSPModels.instanced(n, g, PR[n]);
     return g;
   }
 
@@ -779,7 +794,7 @@
   };
   // test hook: build everything around a spot right now
   W.flush = (x, z) => { W._order = null; frameN = 9; for (let k = 0; k < 4000; k++) { W.update(x, z, 0.016); if (!building && !(W._order && W._order.length)) break; } return W.stats(); };
-  function disposeGroup(g) { scene.remove(g); g.traverse((o) => { if (o.isSprite) { if (o.userData.own) { o.material.map && o.material.map.dispose(); o.material.dispose(); } return; } if (o.geometry && !Object.values(GEO).includes(o.geometry)) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose && o.dispose(); }); }
+  function disposeGroup(g) { scene.remove(g); g.traverse((o) => { if (o.userData.shared) { if (o.isInstancedMesh) o.dispose(); return; } if (o.isSprite) { if (o.userData.own) { o.material.map && o.material.map.dispose(); o.material.dispose(); } return; } if (o.geometry && !Object.values(GEO).includes(o.geometry)) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose && o.dispose(); }); }
   // how tall is whatever is standing here (for helicopters and jets flying low)
   W.heightAt = (x, z) => {
     const bi = Math.floor((x + 216 - 7) / 72), bj = Math.floor((z + 216 - 7) / 72), B = W.blocks.get(bi + ',' + bj); if (!B) return 0;
