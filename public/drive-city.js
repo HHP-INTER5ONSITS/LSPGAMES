@@ -174,6 +174,47 @@
     const s = 0.62;
     for (const [geo, mat] of [[TK.trunk, TK.trunkMat], [TK.crown, TK.leafMat]]) { const m = new E.T.Mesh(geo, mat); m.position.set(u, y, v); m.scale.setScalar(s); m.castShadow = true; m.userData.shared = true; IN.g.add(m); }
   }
+  // walls: a soft plaster photo in the room's paint colour, mapped per metre so it never stretches
+  const WALLS = {}; let plasterTex = null;
+  function wallMat(col) {
+    if (WALLS[col]) return WALLS[col];
+    if (!plasterTex) { plasterTex = new E.T.TextureLoader().load('vendor/textures/int_plaster_diff.jpg'); plasterTex.wrapS = plasterTex.wrapT = E.T.RepeatWrapping; plasterTex.colorSpace = E.T.SRGBColorSpace; }
+    return (WALLS[col] = new E.T.MeshStandardMaterial({ color: col, map: plasterTex, roughness: 0.92 }));
+  }
+  function wall(w, h, d, mat, x, y, z) { const geo = new E.T.BoxGeometry(w, h, d), uv = geo.attributes.uv, L = Math.max(w, d); for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * L / 2.2, uv.getY(i) * h / 2.2); const m = new E.T.Mesh(geo, mat); m.position.set(x, y, z); m.receiveShadow = true; return m; }
+  // the view out of the windows: sky and a skyline, drawn once
+  const VIEWS = {};
+  function viewMat(day) {
+    const k = day > 0.45 ? 'day' : day > 0.2 ? 'dusk' : 'night'; if (VIEWS[k]) return VIEWS[k];
+    const tex = E.canvasTex(256, 128, (g, w, h) => {
+      const sky = g.createLinearGradient(0, 0, 0, h); if (k === 'day') { sky.addColorStop(0, '#6fa8dc'); sky.addColorStop(1, '#d9ecf7'); } else if (k === 'dusk') { sky.addColorStop(0, '#3b4a7a'); sky.addColorStop(1, '#f2a65a'); } else { sky.addColorStop(0, '#05070f'); sky.addColorStop(1, '#1b2340'); }
+      g.fillStyle = sky; g.fillRect(0, 0, w, h); let sd = 7; const rr = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+      for (let layer = 0; layer < 2; layer++) for (let x = 0; x < w;) { const bw = 10 + rr() * 26, bh = (layer ? 25 : 45) + rr() * (layer ? 40 : 55); g.fillStyle = k === 'night' ? (layer ? '#0b0f1c' : '#141a2c') : layer ? '#7d8796' : '#a9b3c0'; g.fillRect(x, h - bh, bw, bh);
+        for (let wy = h - bh + 4; wy < h - 4; wy += 6) for (let wx = x + 3; wx < x + bw - 3; wx += 5) if (rr() < (k === 'night' ? 0.35 : 0.5)) { g.fillStyle = k === 'night' ? '#ffd58a' : layer ? '#5a6576' : '#c9d6e3'; g.fillRect(wx, wy, 2, 3); }
+        x += bw + rr() * 4; }
+    });
+    return (VIEWS[k] = new E.T.MeshStandardMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: k === 'night' ? 0.8 : 0.95, roughness: 0.1, metalness: 0.2 }));
+  }
+  // a painting in a wooden frame: little landscapes and abstracts, different in every room
+  function art(g, u, v, y, ry, seed) {
+    seed = Math.abs(seed | 0);
+    const T = E.T, W2 = 1.1, H2 = 0.8, key = 'art' + (seed % 9);
+    const mat = VIEWS[key] || (VIEWS[key] = new T.MeshStandardMaterial({ roughness: 0.8, map: E.canvasTex(256, 186, (c, w, h) => {
+      let sd = seed % 9 + 3; const rr = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+      if (seed % 3 === 0) { // abstract
+        c.fillStyle = ['#f1e7d4', '#1f2a44', '#e9e4da'][seed % 3]; c.fillRect(0, 0, w, h);
+        for (let i = 0; i < 9; i++) { c.fillStyle = ['#d61f30', '#ffd23f', '#2f6bff', '#14c79a', '#16203d', '#ff8a3d'][Math.floor(rr() * 6)]; c.globalAlpha = 0.85; if (rr() < 0.5) { c.beginPath(); c.arc(rr() * w, rr() * h, 10 + rr() * 50, 0, 7); c.fill(); } else c.fillRect(rr() * w, rr() * h, 20 + rr() * 90, 10 + rr() * 60); }
+      } else { // landscape: sky, sun, hills, water
+        const sk = c.createLinearGradient(0, 0, 0, h * 0.6); sk.addColorStop(0, ['#6fa8dc', '#f29e6b', '#8fb8de'][seed % 3]); sk.addColorStop(1, ['#e6f1f8', '#ffe1a8', '#f4e9d8'][seed % 3]); c.fillStyle = sk; c.fillRect(0, 0, w, h);
+        c.fillStyle = '#fff3c4'; c.beginPath(); c.arc(w * (0.2 + rr() * 0.6), h * 0.28, 14, 0, 7); c.fill();
+        for (let l = 0; l < 3; l++) { c.fillStyle = ['#7d9a6a', '#5d7d4f', '#3f5d3a'][l]; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x += 8) c.lineTo(x, h * (0.45 + l * 0.12) + Math.sin(x * 0.03 + l * 2 + seed) * 12); c.lineTo(w, h); c.fill(); }
+        if (seed % 2) { c.fillStyle = 'rgba(80,140,190,.8)'; c.fillRect(0, h * 0.82, w, h * 0.18); }
+      }
+    }) }));
+    const p = new T.Mesh(new T.PlaneGeometry(W2, H2), mat); p.position.set(u, y, v + 0.035); p.rotation.y = ry; g.add(p);
+    const fm = E.M('#6b4a2f', { roughness: 0.6 });
+    for (const [fw, fh, fx, fy] of [[W2 + 0.14, 0.07, 0, H2 / 2 + 0.035], [W2 + 0.14, 0.07, 0, -H2 / 2 - 0.035], [0.07, H2, -W2 / 2 - 0.035, 0], [0.07, H2, W2 / 2 + 0.035, 0]]) { const m = new T.Mesh(new T.BoxGeometry(fw, fh, 0.05), fm); m.position.set(u + fx, y + fy, v + 0.03); g.add(m); }
+  }
   function floorMat(type, tint) {
     const kind = FLOOR_OF[type] || 'tiles', key = kind + tint; if (FLOORS[key]) return FLOORS[key];
     const T = E.T, ld = new T.TextureLoader(), tex = (f, srgb) => { const x = ld.load('vendor/textures/int_' + kind + '_' + f + '.jpg'); x.wrapS = x.wrapT = T.RepeatWrapping; x.anisotropy = 8; if (srgb) x.colorSpace = T.SRGBColorSpace; return x; };
@@ -191,9 +232,15 @@
     const flg = new T.PlaneGeometry(hw * 2, hd * 2), fuv = flg.attributes.uv; for (let i = 0; i < fuv.count; i++) fuv.setXY(i, fuv.getX(i) * hw * 2 / 2.4, fuv.getY(i) * hd * 2 / 2.4);
     const fl = new T.Mesh(flg, floorMat(b.type, t.floor)); fl.rotation.x = -Math.PI / 2; fl.position.y = Y0 + 0.01; fl.receiveShadow = true; g.add(fl);
     const ce = new T.Mesh(new T.PlaneGeometry(hw * 2, hd * 2), E.M('#f4f1ea', { side: T.DoubleSide, emissive: '#ffffff', emissiveIntensity: b.type === 'den' || b.type === 'viper' ? 0.05 : b.type === 'mall' ? 0.08 : 0.25 })); ce.rotation.x = Math.PI / 2; ce.position.y = Y0 + H_IN; g.add(ce);
-    const wm = E.M(t.wall, { roughness: 0.9 });
-    for (const [w, d, x, z] of [[hw * 2, 0.2, 0, -hd], [hw * 2, 0.2, 0, hd], [0.2, hd * 2, -hw, 0], [0.2, hd * 2, hw, 0]]) V2.box(w, H_IN, d, wm, x, Y0 + H_IN / 2, z, g, false);
-    V2.box(hw * 2, 0.25, 0.25, E.M(t.trim), 0, Y0 + 0.12, -hd + 0.12, g, false);
+    // painted plaster walls with a panelled lower half and skirting all round
+    const wm = wallMat(t.wall), panel = wallMat(new T.Color(t.wall).multiplyScalar(0.86).getStyle()), trimM = E.M(t.trim, { roughness: 0.5 });
+    for (const [w, d, x, z] of [[hw * 2, 0.2, 0, -hd], [hw * 2, 0.2, 0, hd], [0.2, hd * 2, -hw, 0], [0.2, hd * 2, hw, 0]]) {
+      g.add(wall(w, H_IN, d, wm, x, Y0 + H_IN / 2, z));
+      const inx = x ? -Math.sign(x) * 0.12 : 0, inz = z ? -Math.sign(z) * 0.12 : 0, lw = x ? 0.04 : w - 0.3, ld = x ? d - 0.3 : 0.04;
+      g.add(wall(lw, 1.0, ld, panel, x + inx, Y0 + 0.5, z + inz));
+      V2.box(x ? 0.07 : w - 0.3, 0.06, x ? d - 0.3 : 0.07, trimM, x + inx * 1.2, Y0 + 1.02, z + inz * 1.2, g, false);
+      V2.box(x ? 0.08 : w - 0.3, 0.14, x ? d - 0.3 : 0.08, trimM, x + inx * 1.25, Y0 + 0.07, z + inz * 1.25, g, false);
+    }
     // light panels and windows
     for (let u = -hw + 3; u < hw - 2; u += 5) for (let v = -hd + 3; v < hd - 2; v += 5) V2.box(2, 0.05, 0.8, E.M('#ffffff', { emissive: '#fff6dd', emissiveIntensity: b.type === 'den' || b.type === 'viper' ? 0.4 : 1.2 }), u, Y0 + H_IN - 0.04, v, g, false);
     // real light from the ceiling panels (they only glowed before, so rooms looked dark)
@@ -201,8 +248,15 @@
     for (const [lu, lv] of [[-hw / 2, -hd / 2], [hw / 2, -hd / 2], [-hw / 2, hd / 2], [hw / 2, hd / 2]]) {
       const l = new T.PointLight(dim ? '#ffb27a' : '#fff4e2', dim ? 9 : b.type === 'mall' ? 11 : 16, Math.max(hw, hd) * 2.2, 2); l.position.set(lu, Y0 + H_IN - 0.5, lv); g.add(l);
     }
-    const win = E.M('#9fd3f2', { emissive: '#7fb8e0', emissiveIntensity: 0.7 });
-    for (let v = -hd + 3; v < hd - 2; v += 4.5) { V2.box(0.06, 1.4, 2.4, win, -hw + 0.11, Y0 + 2.2, v, g, false); V2.box(0.06, 1.4, 2.4, win, hw - 0.11, Y0 + 2.2, v, g, false); }
+    // windows with frames, a sill and the city outside (brighter by day, lit windows at night)
+    const day = window.LSPDriveRP && LSPDriveRP.dayF != null ? LSPDriveRP.dayF : 1, win = viewMat(day), fr = E.M('#f2f2ee', { roughness: 0.5 });
+    for (let v = -hd + 3; v < hd - 2; v += 4.5) for (const sx of [-1, 1]) {
+      const wx = sx * (hw - 0.11); V2.box(0.04, 1.5, 2.3, win, wx, Y0 + 2.2, v, g, false);
+      V2.box(0.1, 1.64, 0.08, fr, wx - sx * 0.02, Y0 + 2.2, v - 1.19, g, false); V2.box(0.1, 1.64, 0.08, fr, wx - sx * 0.02, Y0 + 2.2, v + 1.19, g, false); V2.box(0.1, 0.07, 0.07, fr, wx - sx * 0.03, Y0 + 2.2, v, g, false);
+      V2.box(0.1, 0.08, 2.46, fr, wx - sx * 0.02, Y0 + 2.98, v, g, false); V2.box(0.22, 0.06, 2.5, fr, wx - sx * 0.08, Y0 + 1.42, v, g, false); V2.box(0.08, 1.5, 0.05, fr, wx - sx * 0.03, Y0 + 2.2, v, g, false);
+    }
+    // framed pictures and a clock high on the front wall
+    { const n = Math.max(1, Math.floor(hw / 3.5)); for (let k = 0; k < n; k++) { const u = -hw + (hw * 2 / n) * (k + 0.5); if (Math.abs(u) < 2.5) { if (window.LSPModels) model('wall_clock', u, -hd + 0.14, 0, { y: 3.2, h: 0.42, shadow: false }); continue; } art(g, u, -hd + 0.13, Y0 + 3.05, 0, k + b.x | 0); } }
     // the way out
     if (floor === 0) { V2.box(2.4, 2.7, 0.1, E.M('#16203d'), 0, Y0 + 1.35, hd - 0.12, g, false); V2.box(2, 2.5, 0.12, win, 0, Y0 + 1.3, hd - 0.14, g, false); room({ u: 0, v: hd - 0.9, r: 1.6, label: () => '🚪 Go outside', use: leaveRoom }); }
     (IN.unit ? LAYOUT.unit : LAYOUT[b.type] || LAYOUT.office)(b, floor);

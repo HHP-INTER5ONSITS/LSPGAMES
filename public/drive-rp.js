@@ -765,7 +765,7 @@
   const mood = () => (S.needs.hunger + S.needs.energy + S.needs.hygiene + S.needs.fun) / 4;
   function say(m, ms) { toast(m, (ms || 2600) * (SET.msg === 'normal' ? 1 : 1.8)); }
   function activity(id, text, secs, gain, spot) {
-    stopAct(); act = { id, text, t: 0, secs, gain, spot: spot ? { ...spot, x: spot.x + curHouse().group.position.x, z: spot.z + curHouse().group.position.z } : null };
+    stopAct(); act = { id, text, t: 0, secs, gain, spot: spot ? (spot.abs ? { ...spot } : { ...spot, x: spot.x + curHouse().group.position.x, z: spot.z + curHouse().group.position.z }) : null };
     if (act.spot) act.spot.floor = E.getF().floor || 0;
     if (act.spot) { const F = E.getF(); F.x = act.spot.x; F.z = act.spot.z; F.h = act.spot.face; }
     $('#rp-act').hidden = false; $('#rp-act-t').textContent = text; L.sfx && L.sfx('click');
@@ -1229,8 +1229,8 @@ body.rp-bigmsg .toast,body.rp-bigmsg #toast{font-size:18px!important;max-width:m
       // poses for sitting and lying
       if (E.G.mode === 'foot' && act && act.spot && F.m) {
         const u = F.m.userData;
-        if (act.spot.lie) { F.m.rotation.set(-Math.PI / 2, F.h, 0, 'YXZ'); F.m.position.y = F.y + 0.61; }
-        else if (act.spot.sit) { u.legs[0].rotation.x = u.legs[1].rotation.x = -1.4; F.m.position.y = F.y + 0.08; }
+        if (act.spot.lie) { F.m.rotation.set(-Math.PI / 2, F.h, 0, 'YXZ'); F.m.position.y = F.y + (act.spot.bedY || 0.61); }
+        else if (act.spot.sit) { u.legs[0].rotation.x = u.legs[1].rotation.x = -1.45; F.m.position.y = F.y + (act.spot.seatY != null ? act.spot.seatY - 0.93 : -0.4); u.arms[0].rotation.x = u.arms[1].rotation.x = -0.35; }
       } else if (F.m && F.m.rotation.x) F.m.rotation.x = 0;
       if (act && (act.id === 'eat' || act.id === 'cook' || act.id === 'coffee') && F.m) F.m.userData.arms[1].rotation.x = -1.2 + Math.sin(now * 10) * 0.4;
       if (act && act.id === 'shower' && Math.random() < 0.5) E.puff(F.x + (Math.random() - 0.5) * 0.6, 2.3, F.z + (Math.random() - 0.5) * 0.6, '#bfe8ff', 0.15, 0.5, 0, -4, 0, 0, 0.8);

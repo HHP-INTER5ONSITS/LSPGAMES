@@ -7,3 +7,4 @@ drawn by our own script on top of those photos.
 
 Indoor floors (int_*): Poly Haven CC0 laminate_floor_02, herringbone_parquet, marble_tiles,
 floor_tiles_06 and concrete_floor_worn_001.
+Indoor plaster (int_plaster): from Poly Haven CC0 painted_plaster_wall.
