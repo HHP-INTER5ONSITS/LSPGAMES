@@ -1140,6 +1140,7 @@ body.rp-bigmsg .toast,body.rp-bigmsg #toast{font-size:18px!important;max-width:m
     leave() { EXT.forEach((m) => m.leave && m.leave()); stopAct(); closeUi(); cart = []; if (shift) shift = null; save(); },
     blocked: () => ui || !!(act && act.spot) || EXT.some((m) => m.blocked && m.blocked()),
     inside() { const F = E.getF(); return E.G.mode === 'foot' && (BUILD.some((b) => insideB(b, F.x, F.z)) || EXT.some((m) => m.inside && m.inside())); },
+    _places: () => places(),
     _tp(x, z) { const F = E.getF(); F.x = x; F.z = z; F.vx = F.vz = 0; },
     _S: () => S,
     _F: () => E.getF(),
@@ -1184,6 +1185,11 @@ body.rp-bigmsg .toast,body.rp-bigmsg #toast{font-size:18px!important;max-width:m
         F.y = F.flyY; F.floor = 0; F.stairs = false; return;
       }
       F.flyY = null;
+      if (window.LSPG_JUMP || F.jy > 0) { // admin super jump: Space launches you over buildings
+        F.jv = (F.jv || 0) - 24 * dt; if (window.LSPG_JUMP && E.K.Space && !(F.jy > 0)) F.jv = 17;
+        F.jy = Math.max(0, (F.jy || 0) + F.jv * dt);
+        if (F.jy > 0) { F.y = gy + F.jy; F.floor = 0; F.stairs = false; return; } F.jv = 0;
+      }
       for (const m of EXT) if (m.foot && m.foot(F, dt, gy)) return;
       if (T3.b && insideB(T3.b, F.x, F.z)) { F.floor = 0; F.stairs = false; F.tower = F.tower || 0; F.y = F.tower ? hallY(F.tower) : Y0; pushCols(F, T3.g.position.x, T3.g.position.z, F.tower ? TOWER_COLS.hall : TOWER_COLS.lobby); return; }
       if (F.tower) { F.tower = 0; if (T3.hall) T3.hall.visible = false; }

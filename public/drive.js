@@ -16,11 +16,12 @@
     { id: 'hatch', name: 'City Hatch', icon: '🚗', type: 'car', cost: 0, top: 30, acc: 7, grip: 11, turn: 1, hp: 100, mass: 1, color: '#2f6bff', desc: 'Small and easy to drive. Perfect for learning the city.', body: { L: 3.7, W: 1.75, H: 0.62, clr: 0.3, cabL: 2.0, cabH: 0.64, cabZ: -0.25, wr: 0.33, ww: 0.24 } },
     { id: 'sedan', name: 'Cruiser Sedan', icon: '🚘', type: 'car', cost: 2500, top: 36, acc: 8, grip: 11.5, turn: 1, hp: 125, mass: 1.15, color: '#d9dce3', desc: 'Comfortable, tougher and quicker on the straights.', body: { L: 4.6, W: 1.85, H: 0.62, clr: 0.3, cabL: 2.35, cabH: 0.6, cabZ: -0.2, wr: 0.34, ww: 0.25 } },
     { id: 'sports', name: 'Viper GT', icon: '🏎️', type: 'car', cost: 8000, top: 46, acc: 11, grip: 13, turn: 1.08, hp: 110, mass: 1, color: '#e3263a', desc: 'Low, fast and sharp in the corners.', body: { L: 4.4, W: 1.95, H: 0.5, clr: 0.2, cabL: 1.95, cabH: 0.5, cabZ: -0.35, wr: 0.35, ww: 0.3, spoiler: true } },
-    { id: 'super', name: 'Hyper S', icon: '🚀', type: 'car', cost: 20000, top: 58, acc: 14, grip: 14, turn: 1.12, hp: 115, mass: 1.05, color: '#ffb31a', desc: 'The fastest car in the city. Handle with care.', body: { L: 4.6, W: 2.0, H: 0.45, clr: 0.17, cabL: 1.75, cabH: 0.45, cabZ: -0.25, wr: 0.36, ww: 0.32, spoiler: true } },
+    { id: 'super', name: 'Hyper S', icon: '🚀', type: 'car', cost: 20000, top: 66, acc: 17, grip: 15, turn: 1.14, hp: 220, mass: 1.05, color: '#ffb31a', desc: 'The best car you can buy: maxed speed, acceleration, handling and toughness.', body: { L: 4.6, W: 2.0, H: 0.45, clr: 0.17, cabL: 1.75, cabH: 0.45, cabZ: -0.25, wr: 0.36, ww: 0.32, spoiler: true } },
+    { id: 'phantom', name: 'LSP Phantom X', icon: '👑', type: 'car', admin: true, cost: 0, top: 125, acc: 40, grip: 22, turn: 1.25, hp: 999, mass: 1.3, color: '#241042', stripe: '#e0b030', desc: 'Secret admin hypercar. 450 km/h, launches like a rocket, gold stripes and neon underglow. Only admins can get it: sudo lspcar.', body: { L: 4.8, W: 2.08, H: 0.42, clr: 0.15, cabL: 1.6, cabH: 0.42, cabZ: -0.3, wr: 0.37, ww: 0.34, spoiler: true, neon: '#8a5bff' } },
     { id: 'jeep', name: 'Trail Jeep', icon: '🚙', type: 'car', off: true, cost: 6000, top: 33, acc: 8.5, grip: 11, turn: 0.95, hp: 175, mass: 1.45, color: '#4f7a3a', desc: 'Built for dirt and jumps, and very hard to wreck.', body: { L: 4.1, W: 1.95, H: 0.8, clr: 0.6, cabL: 2.3, cabH: 0.78, cabZ: -0.3, wr: 0.48, ww: 0.34, spare: true, rack: true } },
     { id: 'scooter', name: 'Scooty', icon: '🛵', type: 'bike', cost: 1500, top: 24, acc: 7, grip: 11, turn: 1.15, hp: 60, mass: 0.5, color: '#14c79a', desc: 'Cheap and nimble. Squeeze through traffic.', body: { L: 1.8, wr: 0.26, ww: 0.12, scoot: true } },
     { id: 'street', name: 'Street 350', icon: '🏍️', type: 'bike', cost: 5000, top: 40, acc: 11, grip: 12, turn: 1.15, hp: 70, mass: 0.55, color: '#23283a', desc: 'A proper motorbike with real pull.', body: { L: 2.1, wr: 0.33, ww: 0.14 } },
-    { id: 'superbike', name: 'Ninja R', icon: '🏍️', type: 'bike', cost: 15000, top: 60, acc: 15, grip: 13, turn: 1.2, hp: 70, mass: 0.55, color: '#7a3cff', desc: 'Superbike. Nothing in the city is quicker off the line.', body: { L: 2.1, wr: 0.33, ww: 0.17, fair: true } },
+    { id: 'superbike', name: 'Ninja R', icon: '🏍️', type: 'bike', cost: 15000, top: 66, acc: 17, grip: 14.5, turn: 1.2, hp: 220, mass: 0.55, color: '#7a3cff', desc: 'The best bike: maxed speed, acceleration, handling and toughness.', body: { L: 2.1, wr: 0.33, ww: 0.17, fair: true } },
     { id: 'dirt', name: 'Dirt Rider', icon: '🏍️', type: 'bike', off: true, cost: 4000, top: 36, acc: 11, grip: 11.5, turn: 1.2, hp: 80, mass: 0.5, color: '#ff8a3d', desc: 'Light off-road bike that flies over the jumps.', body: { L: 2.0, wr: 0.36, ww: 0.14, high: true } },
   ];
   const UPG = [
@@ -108,8 +109,9 @@
   /* ================= save ================= */
   const DEF = { owned: ['hatch'], cur: 'hatch', upg: {}, paint: {}, paints: ['factory'], stats: { jobs: 0, races: 0, wins: 0, escapes: 0, wrecks: 0, rivals: 0, earned: 0 } };
   let SV = null, saver = null;
-  function load() { saver = LSPG.store('drive', DEF); SV = saver.load(); if (!VEH.some((v) => v.id === SV.cur)) SV.cur = 'hatch'; if (!SV.owned.includes('hatch')) SV.owned.unshift('hatch'); }
+  function load() { saver = LSPG.store('drive', DEF); SV = saver.load(); if (!VEH.some((v) => v.id === SV.cur) || (specOf(SV.cur).admin && !isAdm())) SV.cur = 'hatch'; if (!SV.owned.includes('hatch')) SV.owned.unshift('hatch'); }
   const save = () => { if (saver) saver.save(SV); };
+  const isAdm = () => !!(window.LSPAdmin && LSPAdmin.isAdmin());
   const specOf = (id) => VEH.find((v) => v.id === id) || VEH[0];
   const upgOf = (id) => Object.assign({ engine: 0, turbo: 0, tires: 0, armor: 0, nitro: 0 }, SV.upg[id] || {});
   const ucost = (spec, lv) => Math.round((UCOST[lv] * (1 + spec.cost / 20000)) / 10) * 10;
@@ -258,7 +260,7 @@
         </div>`;
       $('#drive-go').onclick = startCity;
     } else if (tab === 'garage') {
-      $('#drive-p-garage').innerHTML = `<div class="items">${VEH.map((v) => {
+      $('#drive-p-garage').innerHTML = `<div class="items">${VEH.filter((v) => !v.admin || (isAdm() && SV.owned.includes(v.id))).map((v) => {
         const has = SV.owned.includes(v.id), on = SV.cur === v.id;
         const btn = on ? '<button class="btn ghost" disabled>Driving this</button>' : has ? `<button class="btn primary" data-dv="${v.id}">Drive this</button>` : `<button class="btn gold" data-dv="${v.id}" ${pts < v.cost ? 'disabled' : ''}>Buy for ⭐ ${v.cost.toLocaleString()}</button>`;
         return `<div class="item${on ? ' eq' : ''}"><div class="item-head"><div class="ico" style="font-size:26px;background:${v.color}22">${v.icon}</div><div><h3>${v.name}</h3><p><span class="vtag ${v.type === 'bike' ? 'bike' : ''}">${v.type === 'bike' ? 'Bike' : 'Car'}</span>${v.off ? '<span class="vtag off">Off-road</span>' : ''}</p></div></div><p>${v.desc}</p>${vehStats(v.id)}${btn}</div>`;
@@ -441,6 +443,8 @@
     mesh(G0.nose, sk, 0, 1.698, 0.118).castShadow = false; mesh(G0.mouth, M('#a5584a', { roughness: 0.6 }), 0, 1.664, 0.104).castShadow = false;
     if (hat) { const hm = M(hat); mesh(G0.cap, hm, 0, 1.8, 0); mesh(G0.brim, hm, 0, 1.775, 0.1); }
     g.userData.head = head;
+    // realistic people (drive-people.js) take over this person once their models have loaded
+    if (window.LSPPeople) try { LSPPeople.register(g, { shirt, pants, skin, hat, seed }); } catch (e) {}
     return g;
   }
   // Seated driver: torso and head only (legs are hidden under the dash).
@@ -499,7 +503,15 @@
     box(b.W * 0.96, 0.2, 0.14, trim, 0, y0 + 0.16, -b.L / 2 + 0.02, g, false);
     box(0.5, 0.11, 0.02, M('#f2f2f2'), 0, y0 + 0.3, -b.L / 2 - 0.06, g, false); // number plate
     box(0.5, 0.11, 0.02, M('#f2f2f2'), 0, y0 + 0.3, b.L / 2 + 0.06, g, false);
-    if (o.stripe) { box(0.36, 0.02, b.L + 0.01, M(o.stripe), 0, y0 + b.H + 0.005, 0, g, false); box(0.36, 0.02, b.cabL * 0.72, M(o.stripe), 0, y0 + b.H + b.cabH + 0.01, b.cabZ - b.cabL * 0.04, g, false); }
+    if (o.stripe) { // twin racing stripes on the hood, roof and boot, sitting on top of the rounded panels
+      const sm = new T.MeshPhysicalMaterial({ color: o.stripe, metalness: 0.7, roughness: 0.3, clearcoat: 1 }), bev = Math.min(0.12, b.W * 0.06), hy = y0 + b.H + 0.02 + bev + 0.006;
+      const hz0 = CB.ws, hz1 = b.L / 2 - 0.42, bz0 = -b.L / 2 + 0.36, bz1 = CB.rw;
+      for (const sx of [-0.14, 0.14]) {
+        box(0.16, 0.012, hz1 - hz0, sm, sx, hy, (hz0 + hz1) / 2, g, false);
+        if (bz1 > bz0) box(0.16, 0.012, bz1 - bz0, sm, sx, hy, (bz0 + bz1) / 2, g, false);
+        box(0.16, 0.012, (CB.tf - CB.tr) * 0.9, sm, sx, CB.top + 0.105, (CB.tf + CB.tr) / 2, g, false);
+      }
+    }
     if (o.taxi) { box(0.6, 0.18, 0.3, M('#ffd23f', { emissive: '#ffb800', emissiveIntensity: 0.4 }), 0, y0 + b.H + b.cabH + 0.09, b.cabZ, g, false); }
     const head = M('#fffbe6', { emissive: '#fff4c2', emissiveIntensity: 1.2 });
     const tail = new T.MeshStandardMaterial({ color: '#c81d2a', emissive: '#ff1a2a', emissiveIntensity: 0.5 });
@@ -515,6 +527,13 @@
       box(b.W * 0.5, 0.14, 0.04, M('#2a2d33'), 0, y0 + 0.28, b.L / 2 + 0.07, g, false); // grille
     }
     if (b.spoiler) { box(b.W * 0.9, 0.06, 0.32, trim, 0, y0 + b.H + 0.32, -b.L / 2 + 0.2, g); for (const sx of [-1, 1]) box(0.06, 0.3, 0.12, trim, sx * b.W * 0.3, y0 + b.H + 0.15, -b.L / 2 + 0.2, g, false); }
+    if (b.neon && !o.lite) { // underglow: a soft glowing pool of light under the car
+      const cv = document.createElement('canvas'); cv.width = cv.height = 128; const gx = cv.getContext('2d'), gr = gx.createRadialGradient(64, 64, 8, 64, 64, 64);
+      gr.addColorStop(0, b.neon); gr.addColorStop(0.55, b.neon + '99'); gr.addColorStop(1, b.neon + '00'); gx.fillStyle = gr; gx.fillRect(0, 0, 128, 128);
+      const glow = new T.Mesh(new T.PlaneGeometry(b.W + 1.4, b.L + 1.6), new T.MeshBasicMaterial({ map: new T.CanvasTexture(cv), transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }));
+      glow.rotation.x = -Math.PI / 2; glow.position.y = 0.04; glow.userData.noAO = true; g.add(glow);
+      for (const sx of [-1, 1]) box(0.04, 0.03, b.L * 0.7, new T.MeshBasicMaterial({ color: b.neon, toneMapped: false }), sx * (b.W / 2 - 0.15), y0 - 0.02, 0, g, false);
+    }
     if (b.rack) for (const sz of [-0.5, 0.2]) box(b.W * 0.9, 0.05, 0.05, trim, 0, y0 + b.H + b.cabH + 0.08, b.cabZ + sz, g, false);
     if (b.spare) { const sp = wheelMesh(b.wr * 0.9, b.ww, true); sp.rotation.y = Math.PI / 2; sp.position.set(0, y0 + b.H * 0.8, -b.L / 2 - b.ww / 2 - 0.05); g.add(sp); }
     // wheels
@@ -824,6 +843,7 @@
     box(PARK_X0 - 8 - CORE.x0, 1.2, 1, bar2, (CORE.x0 + PARK_X0 - 8) / 2, 0.6, CORE.z1 + 0.5, scene); addCol(CORE.x0 - 1.5, CORE.z1, PARK_X0 - 8, CORE.z1 + 1.5);
     box(1, 1.2, CORE.z1 - CITY_Z1, bar2, PARK_X0 - 8.5, 0.6, (CITY_Z1 + CORE.z1) / 2, scene);
     if (window.LSPModels) try { LSPModels.start(T); } catch (e) { console.warn('models', e); }
+    if (window.LSPPeople) try { LSPPeople.start(T); } catch (e) { console.warn('people', e); }
     if (window.LSPDriveWorld) try { LSPDriveWorld.build({ T, scene, renderer, camera, sun, M, box, canvasTex, textSprite, addCol, pal, carBody, TBODY, RX, CELL, ROAD, HALF, LANE, LAND, CORE, CITY_Z1, PARK_X0, GI0, GI1, okNode, ground, WORLD, G, getP: () => P, getF: () => F, person }); } catch (e) { console.error('world', e); }
     initFx();
     if (window.LSPDriveReal) try { LSPDriveReal.init({ WORLD, T, scene, renderer, camera, sun, M, box, merge, canvasTex, roadMat, pal, RX, NB, GI0, GI1, okNode, nearestNode, LAND, HALF, CELL, ROAD, LANE, PARKS, TBODY, TCOLORS, carBody, person, G, getF: () => F, getP: () => P, K, TIN, sfx, puff, addCol }); } catch (e) { console.error('realism', e); }
@@ -1062,7 +1082,7 @@
     if (P) { scene.remove(P.m.g); }
     const st = statsOf(SV.cur), sp = specOf(SV.cur), col = paintOf(SV.cur);
     const shirt = '#2f6bff';
-    const parts = st.bike ? bikeModel(sp.body, col, { shirt, helmet: col === '#ffffff' ? '#16203d' : '#ffffff' }) : carModel(sp.body, col, { shirt });
+    const parts = st.bike ? bikeModel(sp.body, col, { shirt, helmet: col === '#ffffff' ? '#16203d' : '#ffffff' }) : carModel(sp.body, col, { shirt, stripe: sp.stripe });
     P = makeVeh(SV.cur, 'player', st, parts);
     P.x = SPAWN.cx; P.z = SPAWN.cz; P.h = Math.PI / 2; P.y = 0;
     parts.g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
@@ -1352,7 +1372,7 @@
     if (!LSPG.isActive('s-drive') || !G.on) { if (G.on) stopCity(); return; }
     raf = requestAnimationFrame(frame);
     const real = Math.min(0.05, (t - last) / 1000 || 0); last = t;
-    const dt = G.paused ? 0 : real;
+    const dt = G.paused ? 0 : real * (window.LSPG_SLOWMO || 1);
     if (dt > 0) { const n = Math.ceil(dt / 0.017); for (let i = 0; i < n; i++) physics(dt / n); logic(dt); }
     draw(real);
   }
@@ -1395,7 +1415,7 @@
     }
   }
   function stepFoot(inp, dt, phys) {
-    const run = K.ShiftLeft || K.ShiftRight || TIN.nitro, sp = (run ? 8.5 : 5) * (window.LSPG_FLY ? 3 : 1);
+    const run = K.ShiftLeft || K.ShiftRight || TIN.nitro, sp = (run ? 8.5 : 5) * (window.LSPG_FLY ? 3 : 1) * (window.LSPG_SPEED || 1);
     F.h -= inp.steer * 2.8 * dt;
     const mv = inp.thr ? 1 : inp.brk ? -0.6 : 0, fx = Math.sin(F.h), fz = Math.cos(F.h);
     F.vx += (fx * mv * sp - F.vx) * Math.min(1, dt * 10); F.vz += (fz * mv * sp - F.vz) * Math.min(1, dt * 10);
@@ -1601,6 +1621,7 @@
       fov = 62 + sp * 0.28 + (drive && P.nOn ? 8 : 0);
     }
     if (G.shake > 0.01) { camera.position.x += (Math.random() - 0.5) * G.shake * 0.5; camera.position.y += (Math.random() - 0.5) * G.shake * 0.5; G.shake *= Math.exp(-dt * 7); }
+    if (window.LSPG_FOV) fov += window.LSPG_FOV - 62;
     if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
   }
   function hud() {
@@ -1807,7 +1828,25 @@
     F.x = x; F.z = z; F.h = h || 0; F.vx = F.vz = 0; F.tower = null; F.floor = 0; G.camH = F.h; camPos.init = false;
     if (cx != null) { P.x = cx; P.z = cz; P.h = ch || 0; P.vx = P.vz = 0; P.vF = 0; P.y = 0; }
   }
-  window.LSPDrive = { setFx, FX, open: openLobby, _G: G, _P: () => P, fail: (why) => missionFailed(why), renderer: () => renderer, SPAWN, place: placePlayer,
+  // hooks for the admin console (admin.js): only reachable through sudo commands
+  const ADM = {
+    F: () => F, P: () => P, G, VEH, UPG, UMAX, SV: () => SV, camera: () => camera, scene: () => scene, specOf, isOn: () => G.on,
+    own(id) { if (!SV.owned.includes(id)) SV.owned.push(id); save(); },
+    // put a ride right next to you (or swap the one you are driving), fully repaired
+    swap(id) {
+      ADM.own(id); SV.cur = id; save();
+      if (!G.on || !P) return false;
+      const drv = G.mode === 'drive', h = drv ? P.h : F.h, x = drv ? P.x : F.x + Math.cos(F.h) * 3, z = drv ? P.z : F.z - Math.sin(F.h) * 3; // parked beside you, close enough to get in
+      setPlayerVehicle(); P.x = x; P.z = z; P.h = h; P.y = ground(x, z);
+      if (drv) { P.m.driver.visible = true; G.camH = h; }
+      return true;
+    },
+    maxUpg() { const u = {}; for (const k of UPG) u[k.id] = UMAX; SV.upg[SV.cur] = u; save(); return ADM.swap(SV.cur); },
+    traffic(on) { if (!on) { for (const t of G.traffic) scene.remove(t.m.g); G.traffic.length = 0; } else { const n = LSPG.isTouch() ? 11 : 18; while (G.traffic.length < n) G.traffic.push(makeTraffic()); } },
+    boom: (x, y, z) => { boom(x, y, z); sfx('explode'); },
+    wreck, ground, sfx,
+  };
+  window.LSPDrive = { _adm: ADM, setFx, FX, open: openLobby, _G: G, _P: () => P, fail: (why) => missionFailed(why), renderer: () => renderer, SPAWN, place: placePlayer,
     _wreckRivals() { let n = 0; for (const r of G.rivals) if (!r.dead) { wreck(r); n++; } for (const b of G.bots) b.ai.topMul = 0.2; return n; },
     playWith(room) { load(); MP.want = room; if (G.on) { mpEnd(); mpBegin(); return; } startCity(); },
     // test hook: run the simulation without rendering. keys = {thr, steer, ...}

@@ -404,6 +404,7 @@
   const COLORS = [['#1b1210', 'Black'], ['#3a2416', 'Dark brown'], ['#6b4a2f', 'Brown'], ['#c8a26a', 'Blonde'], ['#e8d9b0', 'Platinum'], ['#a8432a', 'Ginger'], ['#d61f30', 'Red'], ['#2f6bff', 'Blue'], ['#ff4d8b', 'Pink'], ['#8a5cff', 'Purple'], ['#14c79a', 'Mint'], ['#9aa0a8', 'Silver']];
   function look() { return K.S.look || null; }
   function applyLook(m, L) {
+    if (m && m.userData.real && L) { const key = 'r' + L.style + L.color; if (m.userData.lookKey !== key) { m.userData.lookKey = key; m.userData.real.setHair(L.style, L.color); } return; }
     const hair = m && m.userData.hair; if (!hair || !L) return;
     const T = E.T, key = L.style + L.color; if (m.userData.lookKey === key) return; m.userData.lookKey = key;
     if (!hair.userData.own) { hair.material = new T.MeshStandardMaterial({ color: L.color, roughness: 0.85 }); hair.userData.own = true; }
@@ -541,8 +542,10 @@
   function emoteFrame(dt) {
     const F = E.getF(); if (!EMO.on || !F || !F.m) return; EMO.t += dt;
     const u = F.m.userData, t = EMO.t, a = u.arms, l = u.legs;
-    if (Math.hypot(F.x - EMO.at[0], F.z - EMO.at[1]) > 0.3 || E.G.mode !== 'foot' || (EMO.on !== 'dance' && EMO.on !== 'sit' && t > 4)) { EMO.on = null; a[0].rotation.z = a[1].rotation.z = 0; return; }
+    if (Math.hypot(F.x - EMO.at[0], F.z - EMO.at[1]) > 0.3 || E.G.mode !== 'foot' || (EMO.on !== 'dance' && EMO.on !== 'sit' && EMO.on !== 'phone' && t > 4)) { EMO.on = null; a[0].rotation.z = a[1].rotation.z = 0; u.anim = null; return; }
     const s = Math.sin(t * 8);
+    // realistic people play real moves
+    if (u.real) { u.anim = { wave: 'Celebration', dance: 'Dance_Loop', cheer: 'Celebration', clap: 'Celebration', point: 'Interact', phone: 'Idle_TalkingPhone_Loop', thumbs: 'Yes', sit: 'GroundSit_Idle_Loop' }[EMO.on]; return; }
     switch (EMO.on) {
       case 'wave': a[1].rotation.x = -2.7; a[1].rotation.z = -0.35 + s * 0.35; break;
       case 'dance': a[0].rotation.x = -1.6 + Math.sin(t * 6) * 1.2; a[1].rotation.x = -1.6 - Math.sin(t * 6) * 1.2; l[0].rotation.x = Math.max(0, Math.sin(t * 6)) * -0.6; l[1].rotation.x = Math.max(0, -Math.sin(t * 6)) * -0.6; F.m.position.y += Math.abs(Math.sin(t * 6)) * 0.08; F.m.rotation.y = F.h + Math.sin(t * 3) * 0.5; break;
@@ -604,5 +607,5 @@
     },
   };
   const hook = () => (window.LSPDriveRP && window.LSPDriveCity ? window.LSPDriveRP.ext(PLACES) : setTimeout(hook, 50)); hook();
-  window.LSPDrivePlaces = { BOX, openBox, applyLook, openSalon: () => openSalon(), SHOPS, MEGA, _kit: () => K };
+  window.LSPDrivePlaces = { emote: (k) => startEmote(k), EMOTES, BOX, openBox, applyLook, openSalon: () => openSalon(), SHOPS, MEGA, _kit: () => K };
 })();

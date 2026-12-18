@@ -395,7 +395,7 @@
     id: 'turbo', icon: '⚡', label: 'LSP Turbo',
     html() {
       const s = K.S.turbo;
-      return `<div class="ph-card" style="background:linear-gradient(135deg,#16203d,#00b4ff)"><small>LSP Turbo</small><b>⚡ Super Speed Chip</b><small>Top speed +35% · acceleration +40%</small></div>
+      return `<div class="ph-card" style="background:linear-gradient(135deg,#16203d,#00b4ff)"><small>LSP Turbo</small><b>⚡ Super Speed Chip</b><small>Top speed +70% · acceleration ×2.5</small></div>
         <p style="margin:8px 0">A tiny chip that plugs into your car. Buy it here, then get into your car and it installs itself.</p>
         ${!s ? `<button class="btn primary" data-chip="buy" style="width:100%">Buy for ${fmt$(CHIP)}</button>` : s === 'bought' ? '<p><b>📦 Bought!</b> Get into your car to install it.</p>' : `<p><b>✅ Installed</b> · it's ${s === 'on' ? 'ON' : 'OFF'}</p><button class="btn ${s === 'on' ? 'ghost' : 'primary'}" data-chip="toggle" style="width:100%">${s === 'on' ? 'Turn it off' : 'Turn it on'}</button>`}`;
     },
@@ -410,10 +410,10 @@
   };
   function tickTurbo() {
     const s = K.S.turbo, p = E.getP(); if (!p || !p.s) return;
-    if (s === 'bought' && E.G.mode === 'drive') { K.S.turbo = 'on'; K.save(); K.say('⚡ Super Speed Chip installed! Top speed +35%, acceleration +40%.', 4000); L.sfx && L.sfx('nitro', { volume: 0.6 }); }
+    if (s === 'bought' && E.G.mode === 'drive') { K.S.turbo = 'on'; K.save(); K.say('⚡ Super Speed Chip installed! Top speed +70%, acceleration ×2.5.', 4000); L.sfx && L.sfx('nitro', { volume: 0.6 }); }
     const want = K.S.turbo === 'on';
-    if (want && !p.s._turbo) { p.s._turbo = true; p.s.top *= 1.35; p.s.acc *= 1.4; }
-    if (!want && p.s._turbo) { p.s._turbo = false; p.s.top /= 1.35; p.s.acc /= 1.4; }
+    if (want && !p.s._turbo) { p.s._turbo = true; p.s.top *= 1.7; p.s.acc *= 2.5; }
+    if (!want && p.s._turbo) { p.s._turbo = false; p.s.top /= 1.7; p.s.acc /= 2.5; }
   }
 
   /* ================= every frame ================= */

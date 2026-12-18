@@ -140,9 +140,9 @@
     if (q('[data-hbuy]')) q('[data-hbuy]').onclick = () => { if (!K.pay(150000, '🚁 LSP Sky Ranger')) return K.say('You need $150,000.'); K.S.heli = { own: true }; K.save(); K.closeUi(); K.notify('🚁 You own a helicopter! It waits wherever you land it.'); start(); };
   }
   function parked() { if (!H.pads.length) H.pads = [[-36, -339], [-36, -311]]; const s = K.S.heli; return s && s.own && s.x != null ? [s.x, s.z, s.h || 0] : [H.pads[0][0], H.pads[0][1], 0]; }
-  function start() {
+  function start(here) {
     const F = E.getF(); if (E.G.mode !== 'foot') return; K.stopAct && K.stopAct();
-    const [x, z, h] = parked(); H.heli.position.set(x, 0.2, z); H.heli.rotation.set(0, h, 0); H.heli.visible = true;
+    const [x, z, h] = here ? [F.x + Math.sin(F.h) * 6, F.z + Math.cos(F.h) * 6, F.h] : parked(); H.heli.position.set(x, 0.2, z); H.heli.rotation.set(0, h, 0); H.heli.visible = true;
     H.fly = { x, y: 0.2, z, h, vx: 0, vz: 0, vy: 0, spool: 0, ground: true, pitch: 0, roll: 0 };
     F.m.visible = false; hud(true);
     K.say('🚁 Engine starting… hold Space to lift off. W/S forward and back · A/D turn · X down.', 5000);
@@ -236,5 +236,5 @@
     frame() {},
   };
   const hook = () => (window.LSPDriveRP ? window.LSPDriveRP.ext(HELI) : setTimeout(hook, 50)); hook();
-  window.LSPDriveHeli = { H, start: () => start(), stop: () => stop() };
+  window.LSPDriveHeli = { H, start: (here) => start(here), stop: () => stop() };
 })();
